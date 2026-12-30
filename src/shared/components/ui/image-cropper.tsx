@@ -1,171 +1,104 @@
-import { useReducer, useCallback } from 'react'
-import Cropper from 'react-easy-crop'
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogFooter,
-} from '@/shared/components/ui/dialog'
-import { Dialog as DialogPrimitive } from "radix-ui"
-import { Button } from '@/shared/components/ui/button'
-import { getCroppedImg } from '@/shared/utils/image'
-import { RotateCw, X } from 'lucide-react'
+import { useState } from "react"
+import { Check, RotateCw, X, ZoomIn, ZoomOut } from "lucide-react"
+import { Dialog } from "radix-ui"
+import Cropper, { type Area } from "react-easy-crop"
+import { sileo } from "sileo"
+import { getCroppedImg } from "@/shared/utils/image"
 
 interface ImageCropperProps {
-    image: string
-    aspect?: number
-    onCropComplete: (croppedImage: Blob) => void
-    onCancel: () => void
+  image: string
+  aspect?: number
+  onCropComplete: (croppedImage: Blob) => void
+  onCancel: () => void
 }
 
-type State = {
-    crop: { x: number; y: number }
-    zoom: number
-    rotation: number
-    croppedAreaPixels: any
-    isProcessing: boolean
-}
+const MIN_ZOOM = 1
+const MAX_ZOOM = 3
 
-type Action =
-    | { type: 'SET_CROP'; payload: { x: number; y: number } }
-    | { type: 'SET_ZOOM'; payload: number }
-    | { type: 'SET_ROTATION'; payload: number }
-    | { type: 'SET_CROPPED_AREA_PIXELS'; payload: any }
-    | { type: 'SET_PROCESSING'; payload: boolean }
+const iconButtonClass =
+  "flex size-12 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/15 active:scale-95 disabled:opacity-50"
 
-function reducer(state: State, action: Action): State {
-    switch (action.type) {
-        case 'SET_CROP': return { ...state, crop: action.payload }
-        case 'SET_ZOOM': return { ...state, zoom: action.payload }
-        case 'SET_ROTATION': return { ...state, rotation: action.payload }
-        case 'SET_CROPPED_AREA_PIXELS': return { ...state, croppedAreaPixels: action.payload }
-        case 'SET_PROCESSING': return { ...state, isProcessing: action.payload }
-        default: return state
-    }
-}
-
+/** Editor de foto a pantalla completa: se mueve y se acerca con los dedos. */
 export function ImageCropper({ image, aspect = 1, onCropComplete, onCancel }: ImageCropperProps) {
-    const [state, dispatch] = useReducer(reducer, {
-        crop: { x: 0, y: 0 },
-        zoom: 1,
-        rotation: 0,
-        croppedAreaPixels: null,
-        isProcessing: false
-    })
+  const [crop, setCrop] = useState({ x: 0, y: 0 })
+  const [zoom, setZoom] = useState(MIN_ZOOM)
+  const [rotation, setRotation] = useState(0)
+  const [area, setArea] = useState<Area | null>(null)
+  const [saving, setSaving] = useState(false)
 
-    const { crop, zoom, rotation, croppedAreaPixels, isProcessing } = state
-
-    const onCropChange = useCallback((crop: { x: number; y: number }) => {
-        dispatch({ type: 'SET_CROP', payload: crop })
-    }, [])
-
-    const onZoomChange = useCallback((zoom: number) => {
-        dispatch({ type: 'SET_ZOOM', payload: zoom })
-    }, [])
-
-    const onCropCompleteInternal = useCallback((_croppedArea: any, croppedAreaPixels: any) => {
-        dispatch({ type: 'SET_CROPPED_AREA_PIXELS', payload: croppedAreaPixels })
-    }, [])
-
-    const handleCrop = async () => {
-        try {
-            dispatch({ type: 'SET_PROCESSING', payload: true })
-            const croppedImage = await getCroppedImg(image, croppedAreaPixels, rotation)
-            if (croppedImage) {
-                onCropComplete(croppedImage)
-            }
-        } catch (e) {
-            console.error(e)
-        } finally {
-            dispatch({ type: 'SET_PROCESSING', payload: false })
-        }
+  const handleDone = async () => {
+    if (!area) return
+    setSaving(true)
+    try {
+      const blob = await getCroppedImg(image, area, rotation)
+      if (!blob) throw new Error("Foto vacía")
+      onCropComplete(blob)
+    } catch {
+      sileo.error({ title: "No se pudo usar la foto", description: "Probá con otra." })
+      setSaving(false)
     }
+  }
 
-    return (
-        <Dialog open={true} onOpenChange={(open) => !open && onCancel()}>
-            <DialogContent showCloseButton={false} className="sm:max-w-[460px] p-0 border-0 overflow-hidden rounded-3xl bg-white dark:bg-[#0b0b0b] shadow-2xl">
-                <DialogHeader className="px-5 pt-4 pb-1 relative">
-                    <DialogTitle className="text-base font-bold text-gray-900 dark:text-white">Ajustar foto</DialogTitle>
-                    <DialogPrimitive.Close className="absolute right-3 top-3 rounded-full p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 transition-all">
-                        <X className="h-4 w-4" />
-                    </DialogPrimitive.Close>
-                </DialogHeader>
+  return (
+    <Dialog.Root open onOpenChange={(open) => !open && !saving && onCancel()}>
+      <Dialog.Portal>
+        <Dialog.Content
+          aria-describedby={undefined}
+          className="fixed inset-0 z-60 flex flex-col bg-black pt-(--safe-area-inset-top) pb-(--safe-area-inset-bottom) text-white outline-none"
+        >
+          <div className="flex items-center justify-between gap-2 px-3 py-2">
+            <button type="button" onClick={onCancel} disabled={saving} aria-label="Cancelar" className={iconButtonClass}>
+              <X className="size-7" />
+            </button>
+            <Dialog.Title className="sr-only">Ajustar foto</Dialog.Title>
+            <button
+              type="button"
+              onClick={handleDone}
+              disabled={saving || !area}
+              className="flex min-h-12 items-center gap-2 rounded-full bg-brand px-5 text-sm font-bold text-white transition hover:bg-brand-strong active:scale-95 disabled:opacity-60"
+            >
+              <Check className="size-5" />
+              {saving ? "Un momento…" : "Listo"}
+            </button>
+          </div>
 
-                <div className="relative h-[220px] w-full bg-[#121212]">
-                    <Cropper
-                        image={image}
-                        crop={crop}
-                        zoom={zoom}
-                        rotation={rotation}
-                        aspect={aspect}
-                        onCropChange={onCropChange}
-                        onZoomChange={onZoomChange}
-                        onRotationChange={(r) => dispatch({ type: 'SET_ROTATION', payload: r })}
-                        onCropComplete={onCropCompleteInternal}
-                        style={{
-                           containerStyle: { background: '#121212' }
-                        }}
-                    />
-                </div>
+          <div className="relative min-h-0 flex-1">
+            <Cropper
+              image={image}
+              crop={crop}
+              zoom={zoom}
+              rotation={rotation}
+              aspect={aspect}
+              minZoom={MIN_ZOOM}
+              maxZoom={MAX_ZOOM}
+              onCropChange={setCrop}
+              onZoomChange={setZoom}
+              onRotationChange={setRotation}
+              // onCropComplete llega con la posición vieja al alejar o girar; este siempre trae la que se ve.
+              onCropAreaChange={(_, pixels) => setArea(pixels)}
+              style={{ containerStyle: { background: "#000" }, cropAreaStyle: { color: "rgb(0 0 0 / 0.65)" } }}
+            />
+          </div>
 
-                <div className="px-5 py-4 space-y-4">
-                    <div className="flex flex-col gap-4">
-                        {/* Zoom Control */}
-                        <div className="space-y-2">
-                            <div className="flex justify-between items-center">
-                                <label htmlFor="zoom-range" className="text-xs font-bold text-gray-400 uppercase tracking-widest cursor-pointer">Zoom</label>
-                                <span className="text-xs font-mono text-[#708C3E]">{zoom.toFixed(1)}x</span>
-                            </div>
-                            <input
-                                id="zoom-range"
-                                type="range"
-                                value={zoom}
-                                min={1}
-                                max={3}
-                                step={0.1}
-                                aria-label="Zoom"
-                                onChange={(e) => dispatch({ type: 'SET_ZOOM', payload: Number(e.target.value) })}
-                                className="w-full h-1.5 bg-gray-100 dark:bg-white/5 rounded-lg appearance-none cursor-pointer accent-[#708C3E]"
-                            />
-                        </div>
-
-                        {/* Rotation Control */}
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <label className="text-xs font-bold text-gray-400 uppercase tracking-widest block">Rotación</label>
-                                <span className="text-xs text-gray-500 dark:text-gray-400">Girar 90° hacia la derecha</span>
-                            </div>
-                            <Button
-                                variant="outline"
-                                size="icon"
-                                onClick={() => dispatch({ type: 'SET_ROTATION', payload: (rotation + 90) % 360 })}
-                                className="size-9 rounded-xl border-gray-100 dark:border-white/5 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-white/10 text-gray-700 dark:text-gray-200"
-                            >
-                                <RotateCw className="size-4" />
-                            </Button>
-                        </div>
-                    </div>
-
-                    <DialogFooter className="flex flex-row gap-3 pt-1">
-                        <Button
-                            onClick={handleCrop}
-                            disabled={isProcessing}
-                            className="flex-1 rounded-2xl h-11 bg-[#708C3E] hover:bg-[#5E7634] text-white font-bold transition-all shadow-lg shadow-[#708C3E]/20 active:scale-[0.98]"
-                        >
-                            {isProcessing ? "Procesando..." : "Listo"}
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            onClick={onCancel}
-                            disabled={isProcessing}
-                            className="flex-1 rounded-2xl h-11 text-gray-500 dark:text-gray-400 font-medium transition-all hover:bg-gray-100 dark:hover:bg-white/5"
-                        >
-                            Cancelar
-                        </Button>
-                    </DialogFooter>
-                </div>
-            </DialogContent>
-        </Dialog>
-    )
+          <div className="mx-auto flex w-full max-w-lg items-center gap-3 px-4 py-4">
+            <ZoomOut className="size-6 shrink-0" aria-hidden />
+            <input
+              type="range"
+              aria-label="Acercar o alejar"
+              value={zoom}
+              min={MIN_ZOOM}
+              max={MAX_ZOOM}
+              step={0.05}
+              onChange={(e) => setZoom(Number(e.target.value))}
+              className="h-12 min-w-0 flex-1 cursor-pointer accent-white"
+            />
+            <ZoomIn className="size-6 shrink-0" aria-hidden />
+            <button type="button" onClick={() => setRotation((r) => (r + 90) % 360)} aria-label="Girar foto" className={iconButtonClass}>
+              <RotateCw className="size-7" />
+            </button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
 }

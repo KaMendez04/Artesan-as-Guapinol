@@ -26,8 +26,11 @@ interface OfflineState {
   // Actions
   addPendingSale: (sale: OfflineSale) => void;
   addPendingSaleLine: (line: OfflineSaleLine) => void;
-  removePendingSale: (offlineId: string) => void;
-  removePendingSaleLine: (offlineId: string, idCategory: number, qty: number) => void;
+  /** La venta ya está en el servidor: sus artículos pasan a usar el id real. */
+  markSaleSynced: (offlineId: string, idSale: string) => void;
+  removePendingSaleLine: (line: OfflineSaleLine) => void;
+  /** Quita del teléfono una venta pendiente y todos sus artículos pendientes. */
+  removeSale: (idSale: string) => void;
   clearAll: () => void;
 }
 
@@ -47,17 +50,23 @@ export const useOfflineStore = create<OfflineState>()(
           pendingSaleLines: [...state.pendingSaleLines, line]
         })),
 
-      removePendingSale: (offlineId) =>
+      markSaleSynced: (offlineId, idSale) =>
         set((state) => ({
           pendingSales: state.pendingSales.filter(s => s.offlineId !== offlineId),
-          pendingSaleLines: state.pendingSaleLines.filter(l => l.offlineId !== offlineId)
+          pendingSaleLines: state.pendingSaleLines.map(l =>
+            l.offlineId === offlineId ? { ...l, offlineId: idSale } : l
+          )
         })),
 
-      removePendingSaleLine: (offlineId, idCategory, qty) =>
+      removePendingSaleLine: (line) =>
         set((state) => ({
-          pendingSaleLines: state.pendingSaleLines.filter(
-            l => !(l.offlineId === offlineId && l.idCategory === idCategory && l.qty === qty)
-          )
+          pendingSaleLines: state.pendingSaleLines.filter(l => l !== line)
+        })),
+
+      removeSale: (idSale) =>
+        set((state) => ({
+          pendingSales: state.pendingSales.filter(s => s.offlineId !== idSale),
+          pendingSaleLines: state.pendingSaleLines.filter(l => l.offlineId !== idSale)
         })),
 
       clearAll: () => set({ pendingSales: [], pendingSaleLines: [] })

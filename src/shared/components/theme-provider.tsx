@@ -1,73 +1,40 @@
-import * as React from "react"
-import { createContext, useContext, useEffect, useState } from "react"
+import { createContext, useContext, useLayoutEffect, useMemo, useState } from "react"
+import {
+    applyTheme, readStoredTheme, resolveTheme, storeTheme,
+    type Palette, type Theme, type ThemeId,
+} from "@/shared/theme/themes"
 
-type Theme = "dark" | "light" | "system"
-
-type ThemeProviderProps = {
-    children: React.ReactNode
-    defaultTheme?: Theme
-    storageKey?: string
-}
-
-type ThemeProviderState = {
+interface ThemeContextValue {
+    id: ThemeId
     theme: Theme
-    setTheme: (theme: Theme) => void
+    custom: Palette
+    setTheme: (id: ThemeId, custom?: Palette) => void
 }
 
-const initialState: ThemeProviderState = {
-    theme: "system",
-    setTheme: () => null,
-}
+const ThemeContext = createContext<ThemeContextValue | undefined>(undefined)
 
-const ThemeProviderContext = createContext<ThemeProviderState>(initialState)
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+    const [stored, setStored] = useState(readStoredTheme)
+    const theme = useMemo(() => resolveTheme(stored.id, stored.custom), [stored])
 
-export function ThemeProvider({
-    children,
-    defaultTheme = "system",
-    storageKey = "vite-ui-theme",
-}: ThemeProviderProps) {
-    const [theme, setTheme] = useState<Theme>(
-        () => (localStorage.getItem(storageKey) as Theme) || defaultTheme
-    )
-
-    useEffect(() => {
-        const root = window.document.documentElement
-
-        root.classList.remove("light", "dark")
-
-        if (theme === "system") {
-            const systemTheme = window.matchMedia("(prefers-color-scheme: dark)")
-                .matches
-                ? "dark"
-                : "light"
-
-            root.classList.add(systemTheme)
-            return
-        }
-
-        root.classList.add(theme)
-    }, [theme])
+    useLayoutEffect(() => applyTheme(theme), [theme])
 
     const value = {
+        id: stored.id,
         theme,
-        setTheme: (theme: Theme) => {
-            localStorage.setItem(storageKey, theme)
-            setTheme(theme)
+        custom: stored.custom,
+        setTheme: (id: ThemeId, custom = stored.custom) => {
+            const next = { id, custom }
+            storeTheme(next)
+            setStored(next)
         },
     }
 
-    return (
-        <ThemeProviderContext.Provider value={value}>
-            {children}
-        </ThemeProviderContext.Provider>
-    )
+    return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
 
 export const useTheme = () => {
-    const context = useContext(ThemeProviderContext)
-
-    if (context === undefined)
-        throw new Error("useTheme must be used within a ThemeProvider")
-
+    const context = useContext(ThemeContext)
+    if (!context) throw new Error("useTheme debe usarse dentro de ThemeProvider")
     return context
 }

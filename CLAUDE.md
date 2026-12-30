@@ -102,7 +102,7 @@ Auth flow: Login → rememberMe flag in storage → auto-login on next open → 
 - shadcn/ui components in `src/shared/components/ui/`
 - Radix UI Themes v3
 - Path alias `@` → `src/`
-- Theme support: light/dark/system via `ThemeProvider`
+- Themes: palettes in `src/shared/theme/themes.ts` (white or dark-gray background; buttons, details and chart colors derive from each palette's `accent`), applied by `ThemeProvider`. Use token classes (`bg-card`, `text-brand`…), not fixed colors
 
 ## Images
 

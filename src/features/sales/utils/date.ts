@@ -27,3 +27,17 @@ export function formatCRC(n: number) {
     currency: "CRC",
   }).format(n)
 }
+
+/** "sábado 27 de diciembre" (con el año solo si no es el actual) */
+export function formatSaleDate(iso: string) {
+  const date = new Date(iso)
+  const sameYear = date.getFullYear() === new Date().getFullYear()
+  const text = date.toLocaleDateString("es-CR", {
+    timeZone: CR_TZ,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: sameYear ? undefined : "numeric",
+  })
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}

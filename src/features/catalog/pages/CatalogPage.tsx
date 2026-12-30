@@ -1,211 +1,110 @@
 import { useState } from "react"
-import { ArrowLeft, Link2, Plus, Search, Store } from "lucide-react"
+import { Layers, Package, Plus, Share2 } from "lucide-react"
 import { useNavigate } from "react-router-dom"
-import { sileo } from "sileo"
-import { Button } from "@/shared/components/ui/button"
-import { Input } from "@/shared/components/ui/input"
+import { PageHeader } from "@/shared/components/layout/PageHeader"
+import { EmptyState } from "@/shared/components/ui/empty-state"
+import { IconAction } from "@/shared/components/ui/icon-action"
+import { SearchInput } from "@/shared/components/ui/search-input"
 import { Skeleton } from "@/shared/components/ui/skeleton"
-import { CategoryCard } from "@/features/catalog/components/CategoryCard"
-import { CategoryFormDialog } from "@/features/catalog/components/CategoryFormDialog"
-import { useCategories, useCreateCatalogShare } from "@/features/catalog/hooks/useCategory"
-import { getGeneralCatalogShare } from "@/features/catalog/services/category.service"
-import { APP_CONFIG } from "@/shared/constants/config"
-import type { Category } from "@/features/catalog/types/category.types"
-import { AppPagination } from "@/shared/components/ui/AppPagination"
+import { useTour } from "@/shared/tour/useTour"
+import { CategoryFormDialog } from "../components/CategoryFormDialog"
+import { CategoryTile } from "../components/CategoryTile"
+import { ProductGrid } from "../components/ProductGrid"
+import { ShareCatalogDialog } from "../components/ShareCatalogDialog"
+import { useCategories } from "../hooks/useCategory"
+import { useProducts } from "../hooks/useProduct"
+import { normalize } from "../utils/search"
 
+
+/** Primero las categorías; al tocar una se ven sus productos. */
 export default function CatalogPage() {
     const navigate = useNavigate()
     const [search, setSearch] = useState("")
-    const [dialogOpen, setDialogOpen] = useState(false)
-    const [editingCategory, setEditingCategory] = useState<Category | null>(null)
-    const [copied, setCopied] = useState(false)
-    const [currentPage, setCurrentPage] = useState(1)
-    const ITEMS_PER_PAGE = 12
-const EMPTY_CATEGORIES: Category[] = []
+    const [dialog, setDialog] = useState<"share" | "category" | null>(null)
+    const close = () => setDialog(null)
 
-    const { data: categories = EMPTY_CATEGORIES, isLoading } = useCategories()
-    const { mutateAsync: createShare, isPending: isSharing } = useCreateCatalogShare()
+    const { data: categories = [], isLoading: loadingCategories } = useCategories()
+    const { data: products = [], isLoading: loadingProducts, error } = useProducts()
+    const isLoading = loadingCategories || loadingProducts
 
-    const filtered = categories.filter((c) =>
-        c.name?.toLowerCase().includes(search.toLowerCase())
-    )
+    useTour("categorias", !isLoading && !dialog)
 
-    // Pagination
-    const totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE)
-    const paginatedCategories = filtered.slice(
-        (currentPage - 1) * ITEMS_PER_PAGE,
-        currentPage * ITEMS_PER_PAGE
-    )
-
-    function handleEdit(category: Category) {
-        setEditingCategory(category)
-        setDialogOpen(true)
-    }
-
-    function handleAdd() {
-        setEditingCategory(null)
-        setDialogOpen(true)
-    }
-
-    function handleCloseDialog() {
-        setDialogOpen(false)
-        setEditingCategory(null)
-    }
-
-    async function handleShareLink() {
-        try {
-            let share = await getGeneralCatalogShare()
-            if (!share) {
-                share = await createShare({ name: "General" })
-            }
-            const url = `${APP_CONFIG.PROD_URL}/v/${share.id}`
-            await navigator.clipboard.writeText(url)
-            sileo.success({ title: "Enlace copiado" })
-            setCopied(true)
-            setTimeout(() => setCopied(false), 2000)
-        } catch {
-            sileo.error({ title: "Error", description: "No se pudo obtener el enlace" })
-        }
-    }
-
-    async function handleShareCategory(category: Category) {
-        try {
-            const share = await createShare({
-                name: `Categoría: ${category.name}`,
-                categoryId: category.idCategory
-            })
-            const url = `${APP_CONFIG.PROD_URL}/v/${share.id}`
-            await navigator.clipboard.writeText(url)
-            sileo.success({ title: "Enlace de categoría copiado" })
-        } catch {
-            sileo.error({ title: "Error", description: "No se pudo generar el enlace de la categoría" })
-        }
-    }
+    const query = normalize(search)
+    const categoryIds = new Set(categories.map((c) => c.idCategory))
+    const uncategorized = products.filter((p) => !p.idCategory || !categoryIds.has(p.idCategory))
+    const foundCategories = categories.filter((c) => normalize(c.name).includes(query))
+    const foundProducts = query ? products.filter((p) => normalize(p.name).includes(query)) : []
+    const showUncategorized = !query && uncategorized.length > 0
 
     return (
-        <div className="flex flex-col gap-4 sm:gap-6 max-w-3xl mx-auto w-full px-3 sm:px-4 md:px-0 animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-backwards">
-            <div className="flex items-center justify-between">
-                <div className="flex justify-start gap-3">
-                    <button
-                        type="button"
-                        onClick={() => navigate("/app")}
-                        className="rounded-2xl border border-border/50 bg-white/60 dark:bg-white/5 px-3 py-2 text-gray-700 dark:text-white hover:bg-white/80 dark:hover:bg-white/10 backdrop-blur-sm transition"
-                        aria-label="Regresar"
-                        title="Regresar"
-                    >
-                        <ArrowLeft className="size-5" />
-                    </button>
-                    <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Catálogo</h1>
-                </div>
+        <div className="grid gap-4 animate-in fade-in duration-300">
+            <PageHeader title="Catálogo" tour="categorias">
+                <IconAction icon={Share2} label="Compartir con clientes" onClick={() => setDialog("share")} tourId="compartir-catalogo" />
+            </PageHeader>
 
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleShareLink}
-                    className="gap-1.5 rounded-full border-gray-200 dark:border-white/10 text-gray-600 dark:text-white/70 hover:bg-[#708C3E]/10 hover:text-[#708C3E] dark:hover:text-[#A7D878] transition-colors"
-                    disabled={isSharing}
-                >
-                    <Link2 className="size-4" />
-                    <span className="hidden sm:inline">{isSharing ? "Generando..." : (copied ? "¡Copiado!" : "Compartir")}</span>
-                </Button>
+            <div className="flex gap-2">
+                <SearchInput value={search} onChange={setSearch} placeholder="Buscar en el catálogo" className="min-w-0 flex-1" />
+                <IconAction primary icon={Plus} label="Nueva categoría" onClick={() => setDialog("category")} tourId="nueva-categoria" />
             </div>
 
-            {/* ═══ SEARCH + ADD ═══ */}
-            <div className="flex gap-3">
-                <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 z-10 pointer-events-none text-gray-400 dark:text-white/40" size={16} />
-                    <Input
-                        id="catalog-search"
-                        className="h-10 rounded-2xl border border-border/50 bg-white/60 dark:bg-white/5 pl-9 pr-3 text-sm text-gray-900 dark:text-white outline-none focus-visible:ring-2 focus-visible:ring-[#708C3E]/30 focus-visible:border-transparent transition-all placeholder:text-gray-400 dark:placeholder:text-white/20"
-                        placeholder="Buscar categoría…"
-                        value={search}
-                        onChange={(e) => {
-                            setSearch(e.target.value)
-                            setCurrentPage(1)
-                        }}
-                    />
-                </div>
-                <button
-                    type="button"
-                    onClick={handleAdd}
-                    className="rounded-2xl bg-[#708C3E] hover:bg-[#5E7634] text-white p-2.5 transition shrink-0 shadow-sm"
-                    aria-label="Agregar categoría"
-                    title="Agregar categoría"
-                >
-                    <Plus className="size-5" />
-                </button>
-            </div>
+            {error && (
+                <p className="rounded-2xl bg-amber-100 px-4 py-3 text-sm text-amber-950 dark:bg-amber-500/15 dark:text-amber-100">
+                    No se pudo actualizar el catálogo. Revisá el internet.
+                </p>
+            )}
 
-            {/* ═══ GRID ═══ */}
             {isLoading ? (
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                    {Array.from({ length: 8 }).map((_, i) => (
-                        <div key={`skeleton-cat-${i}`} className="flex flex-col gap-3 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-white/5 p-4 shadow-sm">
-                            <Skeleton className="aspect-[4/3] w-full bg-[#E8E5D8]/40 dark:bg-zinc-700/40" />
-                            <div className="space-y-2 p-4">
-                                <Skeleton className="h-4 w-3/4 bg-[#E8E5D8]/40 dark:bg-zinc-700/40" />
-                                <Skeleton className="h-3 w-1/2 bg-[#E8E5D8]/40 dark:bg-zinc-700/40" />
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            ) : filtered.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
-                    <div className="flex size-16 items-center justify-center rounded-full bg-[#708C3E]/10">
-                        <Store className="size-7 text-[#708C3E]" />
-                    </div>
-                    <p className="text-base font-semibold text-gray-900 dark:text-white">
-                        {search ? "Sin resultados para tu búsqueda" : "Aún no hay categorías"}
-                    </p>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                        {search ? "Intentá con otra palabra clave" : "Creá tu primera categoría para empezar"}
-                    </p>
-                    {!search && (
-                        <Button
-                            onClick={handleAdd}
-                            className="mt-2 gap-1.5 rounded-full bg-[#708C3E] hover:bg-[#5E7634] text-white shadow-sm"
-                        >
-                            <Plus className="size-4" />
-                            Agregar primera categoría
-                        </Button>
-                    )}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                    {[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-48 rounded-2xl" />)}
                 </div>
             ) : (
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                    {paginatedCategories.map((category) => (
-                        <CategoryCard
-                            key={category.idCategory}
-                            category={category}
-                            onEdit={handleEdit}
-                            onShare={handleShareCategory}
-                            onClick={(c) => navigate(`/app/catalogo/${c.idCategory}/productos`)}
+                <>
+                    {(foundCategories.length > 0 || showUncategorized) && (
+                        <section className="grid gap-3">
+                            <h2 className="text-base font-semibold">Categorías</h2>
+                            <ul data-tour="lista-categorias" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                                {foundCategories.map((c) => {
+                                    const own = products.filter((p) => p.idCategory === c.idCategory)
+                                    return (
+                                        <li key={c.idCategory}>
+                                            <CategoryTile
+                                                name={c.name ?? "Sin nombre"}
+                                                image={c.image_url}
+                                                count={own.length}
+                                                hidden={c.state === "inactive"}
+                                                onClick={() => navigate(`/app/catalogo/${c.idCategory}`)}
+                                            />
+                                        </li>
+                                    )
+                                })}
+                                {showUncategorized && (
+                                    <li>
+                                        <CategoryTile name="Sin categoría" count={uncategorized.length} onClick={() => navigate("/app/catalogo/otros")} />
+                                    </li>
+                                )}
+                            </ul>
+                        </section>
+                    )}
+
+                    {foundProducts.length > 0 && (
+                        <section className="grid gap-3">
+                            <h2 className="text-base font-semibold">Productos</h2>
+                            <ProductGrid key={query} products={foundProducts} categories={categories} />
+                        </section>
+                    )}
+
+                    {foundCategories.length === 0 && foundProducts.length === 0 && !showUncategorized && (
+                        <EmptyState
+                            icon={query ? Package : Layers}
+                            title={query ? "No encontramos nada con ese nombre" : "Todavía no hay categorías"}
+                            description={query ? "Probá con otra palabra." : "Tocá el botón + para crear la primera, por ejemplo “Pulseras”."}
                         />
-                    ))}
-                </div>
+                    )}
+                </>
             )}
 
-            <AppPagination
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPageChange={setCurrentPage}
-                className="mt-8"
-            />
-
-            {/* ═══ CATEGORY COUNT ═══ */}
-            {!isLoading && categories.length > 0 && (
-                <div className="mt-4 text-center">
-                    <p className="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-widest">
-                        {categories.length} {categories.length === 1 ? "categoría" : "categorías"} en total
-                    </p>
-                </div>
-            )}
-
-            <CategoryFormDialog
-                key={editingCategory ? `edit-${editingCategory.idCategory}` : `add-${dialogOpen}`}
-                open={dialogOpen}
-                onClose={handleCloseDialog}
-                category={editingCategory}
-            />
+            {dialog === "share" && <ShareCatalogDialog open onClose={close} />}
+            {dialog === "category" && <CategoryFormDialog open category={null} onClose={close} />}
         </div>
     )
 }

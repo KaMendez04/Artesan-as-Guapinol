@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase"
+import { fetchAll } from "@/shared/utils/fetchAll"
 
 export type SaleLine = {
   idSaleLine: number
@@ -21,6 +22,28 @@ export async function listSaleLines(idSale: string): Promise<SaleLine[]> {
 
   if (error) throw error
   return (data ?? []) as SaleLine[]
+}
+
+/** Muchos ids juntos hacen la dirección demasiado larga: se piden por grupos. */
+const SALES_PER_REQUEST = 50
+
+export async function fetchLinesOfSales(saleIds: string[]) {
+  const groups: string[][] = []
+  for (let i = 0; i < saleIds.length; i += SALES_PER_REQUEST) groups.push(saleIds.slice(i, i + SALES_PER_REQUEST))
+
+  const results = await Promise.all(
+    groups.map((ids) =>
+      fetchAll((from, to) =>
+        supabase
+          .from("SaleLine")
+          .select("idCategory, qty, subtotal")
+          .in("idSale", ids)
+          .order("idSaleLine")
+          .range(from, to)
+      )
+    )
+  )
+  return results.flat()
 }
 
 export async function insertSaleLine(payload: {

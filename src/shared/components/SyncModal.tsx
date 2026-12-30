@@ -19,8 +19,8 @@ export function SyncModal({ open }: SyncModalProps) {
         onInteractOutside={(e) => e.preventDefault()}
       >
         <div className="flex flex-col items-center gap-4 text-center">
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-[#6FA36A]/10 dark:bg-[#A7D878]/10">
-            <Loader2 className="size-7 animate-spin text-[#6FA36A] dark:text-[#A7D878]" />
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-brand/12">
+            <Loader2 className="size-7 animate-spin text-brand" />
           </div>
           <p className="text-sm text-muted-foreground leading-relaxed">
             Un momento, estamos subiendo los datos a la base de datos...

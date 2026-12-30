@@ -19,9 +19,10 @@ interface MultiImageUploadProps {
     value?: string[] | null;
     onChange: (urls: string[]) => void;
     maxImages?: number;
+    onUploadingChange?: (uploading: boolean) => void;
 }
 
-export function MultiImageUpload({ id, value = [], onChange, maxImages = 30 }: MultiImageUploadProps) {
+export function MultiImageUpload({ id, value = [], onChange, maxImages = 30, onUploadingChange }: MultiImageUploadProps) {
     const [isUploading, setIsUploading] = useState(false);
     const [croppingFile, setCroppingFile] = useState<{ file: File; url: string } | null>(null);
     const [filesQueue, setFilesQueue] = useState<File[]>([]);
@@ -66,15 +67,17 @@ export function MultiImageUpload({ id, value = [], onChange, maxImages = 30 }: M
         
         setCroppingFile(null);
         setIsUploading(true);
+        onUploadingChange?.(true);
 
         try {
             const result = await uploadImage(fileToUpload);
             onChange([...urls, result.url]);
-            sileo.success({ title: 'Imagen subida' });
-        } catch (error) {
+            sileo.success({ title: 'Foto lista' });
+        } catch {
             sileo.error({ title: 'Error de subida', description: 'Ocurrió un problema al subir la imagen.' });
         } finally {
             setIsUploading(false);
+            onUploadingChange?.(false);
             if (filesQueue.length > 0) {
                 processNextFile(filesQueue);
             }
@@ -91,7 +94,7 @@ export function MultiImageUpload({ id, value = [], onChange, maxImages = 30 }: M
         <div className="space-y-4">
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
                 {urls.map((url, index) => (
-                    <div key={url} className="relative aspect-square rounded-xl border border-gray-100 dark:border-white/10 overflow-hidden group bg-gray-50 dark:bg-zinc-800">
+                    <div key={url} className="relative aspect-square rounded-xl border border-border overflow-hidden group bg-muted">
                         <img
                             src={url}
                             alt={`Preview ${index + 1}`}
@@ -105,22 +108,23 @@ export function MultiImageUpload({ id, value = [], onChange, maxImages = 30 }: M
                                         type="button"
                                         variant="secondary"
                                         size="icon"
-                                        className="h-7 w-7 rounded-full bg-white/80 dark:bg-black/60 backdrop-blur-sm border-0 shadow-sm opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity"
+                                        aria-label={`Opciones de la foto ${index + 1}`}
+                                        className="size-10 rounded-full bg-card backdrop-blur-sm border-0 shadow-sm"
                                     >
-                                        <MoreVertical className="h-4 w-4 text-gray-700 dark:text-gray-200" />
+                                        <MoreVertical className="size-5 text-foreground" />
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="w-40">
                                     <DropdownMenuItem onClick={() => setPreviewImageUrl(url)}>
                                         <Eye className="mr-2 h-4 w-4" />
-                                        <span>Ver imagen</span>
+                                        <span>Ver foto</span>
                                     </DropdownMenuItem>
                                     <DropdownMenuItem 
                                         className="text-red-600 dark:text-red-400 focus:text-red-600 dark:focus:text-red-400"
                                         onClick={() => setImageToDeleteIndex(index)}
                                     >
                                         <Trash2 className="mr-2 h-4 w-4" />
-                                        <span>Eliminar</span>
+                                        <span>Quitar</span>
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
@@ -131,17 +135,17 @@ export function MultiImageUpload({ id, value = [], onChange, maxImages = 30 }: M
                 {urls.length < maxImages && (
                     <div
                         className={cn(
-                            "relative aspect-square rounded-xl border-2 border-dashed border-gray-200 dark:border-white/10 transition-all hover:border-[#708C3E]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer bg-gray-50/50 dark:bg-white/5",
+                            "relative aspect-square rounded-xl border-2 border-dashed border-border transition-all hover:border-brand/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer bg-muted",
                             isUploading && "pointer-events-none opacity-50"
                         )}
                         onClick={() => fileInputRef.current?.click()}
                     >
                         {isUploading ? (
-                            <Loader2 className="h-5 w-5 animate-spin text-[#708C3E]" />
+                            <Loader2 className="h-5 w-5 animate-spin text-brand" />
                         ) : (
                             <>
-                                <Plus className="h-5 w-5 text-gray-400 dark:text-gray-500" />
-                                <span className="text-[10px] font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider">Añadir</span>
+                                <Plus className="h-5 w-5 text-muted-foreground" />
+                                <span className="text-xs font-medium text-muted-foreground ">Agregar</span>
                             </>
                         )}
                     </div>
@@ -159,28 +163,31 @@ export function MultiImageUpload({ id, value = [], onChange, maxImages = 30 }: M
                 disabled={isUploading}
             />
 
-            <p className="text-[10px] text-gray-400 dark:text-gray-500 italic text-center">
-                Puedes subir hasta {maxImages} imágenes.
+            <p className="text-xs text-muted-foreground">
+                Hasta {maxImages} fotos. La primera es la portada.
             </p>
 
             {croppingFile && (
                 <ImageCropper
                     image={croppingFile.url}
                     onCropComplete={handleCropComplete}
-                    onCancel={() => setCroppingFile(null)}
+                    onCancel={() => {
+                        setCroppingFile(null)
+                        processNextFile(filesQueue)
+                    }}
                 />
             )}
 
             <ConfirmModal
                 open={imageToDeleteIndex !== null}
                 onOpenChange={(open) => !open && setImageToDeleteIndex(null)}
-                title="Eliminar imagen"
-                description="¿Estás seguro de que deseas eliminar esta imagen? Esta acción no se puede deshacer."
+                title="¿Quitar esta foto?"
+                description="Se quita del producto cuando guardés."
                 onConfirm={() => {
                     if (imageToDeleteIndex !== null) {
                         handleRemove(imageToDeleteIndex);
                         setImageToDeleteIndex(null);
-                        sileo.success({ title: 'Imagen eliminada' });
+                        sileo.success({ title: 'Foto quitada' });
                     }
                 }}
             />

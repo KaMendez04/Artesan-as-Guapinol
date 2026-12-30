@@ -1,7 +1,10 @@
 import { supabase } from "@/lib/supabase"
+import { fetchLinesOfSales } from "@/features/sales/services/saleLine.service"
 import { startOfYear, endOfYear, eachMonthOfInterval, format, isSameMonth } from "date-fns"
 import { es } from "date-fns/locale"
-import type { DashboardStats, MonthlySale, TopProduct } from "../types/dashboard.types"
+import { OTHERS, type DashboardStats, type MonthlySale, type TopProduct } from "../types/dashboard.types"
+
+const TOP_COUNT = 5
 
 export async function getDashboardStats(): Promise<DashboardStats> {
   const now = new Date()
@@ -11,7 +14,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   // 1. Obtener Ventas Mensuales (Agrupadas por mes)
   const { data: sales, error: salesError } = await supabase
     .from("Sale")
-    .select("subtotal, dateSale")
+    .select("idSale, subtotal, dateSale")
     .gte("dateSale", start.toISOString())
     .lte("dateSale", end.toISOString())
 
@@ -24,36 +27,37 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     
     return {
       name: format(month, "MMM", { locale: es }),
-      sales: total,
-      target: 200000 // Valor de ejemplo o configurado
+      sales: total
     }
   })
 
-  // 2. Obtener Top Productos (Agrupados por Categoría para consistencia)
-  const { data: topCats, error: topError } = await supabase
-    .from("SaleLine")
-    .select("idCategory, subtotal")
-  
-  if (topError) throw topError
+  // 2. Lo más vendido este año, por categoría
+  const saleIds = (sales ?? []).map(s => s.idSale)
+  const lines = await fetchLinesOfSales(saleIds)
 
   const { data: categories } = await supabase.from("Category").select("idCategory, name")
   const catMap = new Map(categories?.map(c => [c.idCategory, c.name]))
 
   const catTotals = new Map<number, number>()
-  topCats?.forEach(line => {
+  lines.forEach(line => {
     const current = catTotals.get(line.idCategory) || 0
     catTotals.set(line.idCategory, current + Number(line.subtotal))
   })
 
-  const topProducts: TopProduct[] = Array.from(catTotals.entries())
+  const ranking: TopProduct[] = Array.from(catTotals.entries())
     .map(([id, total]) => ({
       name: catMap.get(id) || "Otros",
       value: total
     }))
     .sort((a, b) => b.value - a.value)
-    .slice(0, 5)
+
+  // Lo que no cabe se junta en "Otras", para que el total sea el del año completo.
+  const topProducts = ranking.slice(0, TOP_COUNT)
+  const rest = ranking.slice(TOP_COUNT).reduce((acc, c) => acc + c.value, 0)
+  if (rest > 0) topProducts.push({ name: OTHERS, value: rest })
 
   return {
+    year: now.getFullYear(),
     monthlySales,
     topProducts
   }

@@ -2,9 +2,29 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* Lo que esta dentro de .light (login, catalogo publico) se queda claro aunque el telefono este en oscuro. */
+@custom-variant dark (&:is(.dark *):not(.light, .light *));
+
+@theme {
+  /* Letra grande: agranda el texto de toda la app sin inflar los espacios. */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.45rem;
+  --text-base: 1.125rem;
+  --text-base--line-height: 1.6rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.7rem;
+  --text-xl: 1.4rem;
+  --text-xl--line-height: 1.8rem;
+  --text-2xl: 1.625rem;
+  --text-2xl--line-height: 2rem;
+}
 
 @theme inline {
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-foreground: var(--brand-foreground);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -45,39 +65,44 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-:root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: #8FC46A;
-  --chart-2: #E9A03B;
-  --chart-3: #6FA36A;
-  --chart-4: #CF7534;
-  --chart-5: #D9C897;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+:root,
+.light {
+  /* Colores del tema "Oliva". Los demas los aplica src/shared/theme/themes.ts;
+     estos quedan de respaldo y para lo que siempre es claro (login, catalogo publico). */
+  --radius: 0.75rem;
+  --background: #FCFCFC;
+  --foreground: #25282b;
+  --card: #FFFFFF;
+  --card-foreground: #25282b;
+  --popover: #FFFFFF;
+  --popover-foreground: #25282b;
+  --secondary: #f1f3ef;
+  --secondary-foreground: #25282b;
+  --muted: #f1f3ef;
+  --muted-foreground: #5f656b;
+  --accent: #f1f3ef;
+  --accent-foreground: #25282b;
+  --border: #e3e5df;
+  --input: #c1c3be;
+  --ring: #647c36;
+  --primary: #647c36;
+  --primary-foreground: #ffffff;
+  --brand: #647c36;
+  --brand-foreground: #ffffff;
+  --brand-strong: #55692e;
+  --brand-text: #54692f;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #25282b;
+  --sidebar-accent: #f1f3ef;
+  --sidebar-accent-foreground: #25282b;
+  --sidebar-border: #e3e5df;
+  --destructive: oklch(0.505 0.213 27.518);
+  --sidebar-ring: var(--ring);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+
+  /* Los demas colores de los graficos los pone chartColors() en themes.ts. */
+  --chart-other: #b4b6bc;
 
   /* Sileo toast state colors */
   --sileo-state-success: oklch(0.576 0.135 131.5); /* #708C3E */
@@ -91,37 +116,7 @@
 }
 
 .dark {
-  --background: oklch(0.18 0.005 285.8);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.23 0.005 285.8);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.23 0.005 285.8);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.28 0.005 285.8);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.28 0.005 285.8);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.28 0.005 285.8);
-  --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 18%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: #A7D878;
-  --chart-2: #F0A94A;
-  --chart-3: #8FBF8C;
-  --chart-4: #D47A3A;
-  --chart-5: #E6D8B5;
-  --sidebar: oklch(0.23 0.005 285.8);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.28 0.005 285.8);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 12%);
-  --sidebar-ring: oklch(0.556 0 0);
 
   /* Sileo toast state colors */
   --sileo-state-success: oklch(0.65 0.14 131.5); /* lighter #708C3E for dark bg */
@@ -130,12 +125,30 @@
   --sileo-state-info: #F0A94A;
 }
 
+/* El color del tema como letra lleva un ajuste para que siempre se lea bien. */
+@layer utilities {
+  .text-brand {
+    color: var(--brand-text);
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  select {
+    appearance: none;
+    padding-right: 3rem !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 1rem center;
+  }
+  option {
+    background: var(--card);
+    color: var(--foreground);
   }
 }
 
@@ -174,4 +187,109 @@
   100% {
     transform: scale(1);
   }
+}
+
+
+/* Guias paso a paso (driver.js) */
+.driver-popover.guia {
+  max-width: min(340px, calc(100vw - 24px));
+  border-radius: 1.25rem;
+  padding: 1.25rem;
+  background: var(--card);
+  color: var(--card-foreground);
+  font-family: inherit;
+}
+.driver-popover.guia .driver-popover-title {
+  font-family: inherit;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.driver-popover.guia .driver-popover-description {
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+.driver-popover.guia .driver-popover-progress-text {
+  font-size: 0.95rem;
+  color: var(--muted-foreground);
+}
+.driver-popover.guia .driver-popover-footer button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  text-shadow: none;
+}
+.driver-popover.guia .driver-popover-footer .driver-popover-next-btn {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--brand-foreground);
+}
+.driver-popover.guia .driver-popover-close-btn {
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.6rem;
+  color: inherit;
+}
+.driver-popover.guia .driver-popover-arrow {
+  border-color: var(--card);
+}
+.driver-popover.guia .driver-popover-arrow-side-left { border-right-color: transparent; border-bottom-color: transparent; border-top-color: transparent; }
+.driver-popover.guia .driver-popover-arrow-side-right { border-left-color: transparent; border-bottom-color: transparent; border-top-color: transparent; }
+.driver-popover.guia .driver-popover-arrow-side-top { border-right-color: transparent; border-bottom-color: transparent; border-left-color: transparent; }
+.driver-popover.guia .driver-popover-arrow-side-bottom { border-right-color: transparent; border-top-color: transparent; border-left-color: transparent; }
+
+/* Adornos de la época (src/shared/season). */
+.season-piece {
+  position: absolute;
+  top: 0;
+  opacity: 0.6;
+  transform: translate3d(0, -2rem, 0);
+  animation: season-fall linear infinite;
+  will-change: transform;
+}
+
+.season-burst {
+  position: absolute;
+  opacity: 0;
+  animation: season-burst 5.1s ease-out infinite;
+}
+
+.season-light {
+  animation: season-twinkle 2.4s ease-in-out infinite;
+}
+
+.season-sway {
+  transform-origin: 50% 90%;
+  animation: season-sway 3.5s ease-in-out infinite;
+}
+
+@keyframes season-fall {
+  from { transform: translate3d(0, -2rem, 0) rotate(0deg); }
+  to { transform: translate3d(var(--season-drift), 105vh, 0) rotate(200deg); }
+}
+
+@keyframes season-burst {
+  0% { opacity: 0; transform: scale(0.1); }
+  12% { opacity: 0.75; }
+  45%, 100% { opacity: 0; transform: scale(1); }
+}
+
+@keyframes season-twinkle {
+  50% { opacity: 0.45; }
+}
+
+@keyframes season-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .season-light,
+  .season-sway { animation: none; }
 }

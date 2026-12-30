@@ -1,340 +1,192 @@
-import { useState, useEffect } from "react"
-import { ArrowLeft, ClipboardList, Plus, Search, SlidersHorizontal } from "lucide-react"
-import { useNavigate, useSearchParams } from "react-router-dom"
-import { sileo } from "sileo"
-import { ConfirmModal } from "@/shared/components/ui/confirm-modal"
+import { useEffect, useMemo, useState } from "react"
+import { ClipboardList, Plus } from "lucide-react"
+import { useSearchParams } from "react-router-dom"
+import { PageHeader } from "@/shared/components/layout/PageHeader"
 import { AppPagination } from "@/shared/components/ui/AppPagination"
-import { PedidoCard } from "@/features/pedidos/components/PedidoCard"
-import { PedidoDetailDialog } from "@/features/pedidos/components/PedidoDetailDialog"
-import { PedidoFormDialog } from "@/features/pedidos/components/PedidoFormDialog"
-import { estadoConfig } from "@/features/pedidos/components/PedidoStatusBadge"
-import { usePedidos, useDeletePedido } from "@/features/pedidos/hooks/usePedido"
+import { EmptyState } from "@/shared/components/ui/empty-state"
+import { chipClass } from "@/shared/components/ui/field"
+import { FilterButton, FilterPanel } from "@/shared/components/ui/filters"
+import { IconAction } from "@/shared/components/ui/icon-action"
+import { SearchInput } from "@/shared/components/ui/search-input"
+import { Skeleton } from "@/shared/components/ui/skeleton"
+import { useTour } from "@/shared/tour/useTour"
+import { cn } from "@/shared/utils"
+import { PedidoCard } from "../components/PedidoCard"
+import { PedidoDetailDialog } from "../components/PedidoDetailDialog"
+import { PedidoFormDialog } from "../components/PedidoFormDialog"
+import { SemanaPedidos } from "../components/SemanaPedidos"
+import { ESTADOS } from "../constants/estados"
+import { usePedidos } from "../hooks/usePedido"
 import {
-    setupNotificationChannel,
     requestNotificationPermission,
     rescheduleAllNotifications,
-    cancelPedidoNotifications,
-} from "@/features/pedidos/services/pedido-notifications"
-import type { Pedido, PedidoEstado } from "@/features/pedidos/types/pedido.types"
+    setupNotificationChannel,
+} from "../services/pedido-notifications"
+import type { Pedido, PedidoEstado } from "../types/pedido.types"
+import { compareEntrega, getUrgencia, isPendiente, URGENCIAS } from "../utils/entrega"
 
-const EMPTY_PEDIDOS: Pedido[] = []
-const ITEMS_PER_PAGE = 12
+const EMPTY: Pedido[] = []
+const ITEMS_PER_PAGE = 10
 
-type EstadoFilter = PedidoEstado | "todos"
+/** "pendientes" es lo normal: lo que falta, por urgencia. El resto sale del panel de filtros. */
+type Vista = "pendientes" | "todos" | PedidoEstado
 
-const estadoKeys = Object.keys(estadoConfig) as PedidoEstado[]
+const VISTAS: { id: Vista; label: string }[] = [
+    { id: "pendientes", label: "Pendientes" },
+    ...(Object.keys(ESTADOS) as PedidoEstado[]).map((id) => ({ id, label: ESTADOS[id].label })),
+    { id: "todos", label: "Todos" },
+]
+
+const inVista = (pedido: Pedido, vista: Vista) =>
+    vista === "todos" || (vista === "pendientes" ? isPendiente(pedido) : pedido.estado === vista)
+
+function matches(pedido: Pedido, query: string) {
+    return [pedido.descripcion, pedido.nombre_cliente, pedido.telefono_cliente]
+        .some((text) => text?.toLowerCase().includes(query))
+}
 
 export default function PedidosPage() {
-    const navigate = useNavigate()
     const [searchParams, setSearchParams] = useSearchParams()
+    // ?open=<id> viene de los avisos; ?nuevo=1 del botón de Inicio.
+    const viewingId = searchParams.get("open")
 
-    const [search, setSearch] = useState("")
-    const [estadoFilter, setEstadoFilter] = useState<EstadoFilter>("todos")
+    const [vista, setVista] = useState<Vista>("pendientes")
+    const [dia, setDia] = useState<string | null>(null)
     const [showFilters, setShowFilters] = useState(false)
-    const [viewingPedido, setViewingPedido] = useState<Pedido | null>(null)
-    const [dialogOpen, setDialogOpen] = useState(false)
-    const [editingPedido, setEditingPedido] = useState<Pedido | null>(null)
-    const [deletingPedido, setDeletingPedido] = useState<Pedido | null>(null)
+    const [search, setSearch] = useState("")
     const [currentPage, setCurrentPage] = useState(1)
+    const [form, setForm] = useState<{ open: boolean; pedido: Pedido | null; key: number }>(() => ({
+        open: searchParams.has("nuevo"),
+        pedido: null,
+        key: 0,
+    }))
 
-    const { data: pedidos = EMPTY_PEDIDOS, isLoading } = usePedidos()
-    const { mutate: deletePedido, isPending: isDeleting } = useDeletePedido()
+    const { data, isLoading, error } = usePedidos()
+    const pedidos = data ?? EMPTY
+    const viewing = pedidos.find((p) => p.id_pedido === viewingId) ?? null
+
+    useTour("pedidos", !isLoading && !form.open && !viewingId)
 
     useEffect(() => {
         setupNotificationChannel()
-            .then(() => requestNotificationPermission())
+            .then(requestNotificationPermission)
             .catch(() => {})
     }, [])
 
     useEffect(() => {
-        if (!isLoading && pedidos.length > 0) {
-            rescheduleAllNotifications(pedidos).catch(() => {})
-        }
-    }, [isLoading, pedidos])
+        // Solo con datos de verdad: si falló la carga, no hay que borrar los avisos.
+        if (data) rescheduleAllNotifications(data).catch(() => {})
+    }, [data])
 
-    useEffect(() => {
-        const openId = searchParams.get("open")
-        if (!openId || isLoading) return
-        const target = pedidos.find((p) => p.id_pedido === openId)
-        if (target) {
-            setViewingPedido(target)
-            setSearchParams({}, { replace: true })
-        }
-    }, [searchParams, pedidos, isLoading])
-
-    const filtered = pedidos.filter((p) => {
-        const matchEstado = estadoFilter === "todos" || p.estado === estadoFilter
-        const term = search.toLowerCase()
-        const matchSearch =
-            !term ||
-            p.descripcion.toLowerCase().includes(term) ||
-            (p.nombre_cliente?.toLowerCase().includes(term) ?? false)
-        return matchEstado && matchSearch
-    })
-
-    const totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE)
-    const paginated = filtered.slice(
-        (currentPage - 1) * ITEMS_PER_PAGE,
-        currentPage * ITEMS_PER_PAGE
+    const query = search.trim().toLowerCase()
+    // Al buscar se mira en todos, sin importar el filtro.
+    const visible = useMemo(
+        () => pedidos.filter((p) => (query ? matches(p, query) : inVista(p, vista) && (!dia || p.fecha_entrega === dia))),
+        [pedidos, query, vista, dia]
     )
 
+    const grouped = !query && vista === "pendientes"
+    const groups = useMemo(() => {
+        const sorted = [...visible].sort(compareEntrega)
+        return URGENCIAS
+            .map((u) => ({ ...u, items: sorted.filter((p) => getUrgencia(p.fecha_entrega) === u.id) }))
+            .filter((g) => g.items.length > 0)
+    }, [visible])
 
-    function handleAdd() {
-        setEditingPedido(null)
-        setDialogOpen(true)
-    }
+    const totalPages = Math.max(1, Math.ceil(visible.length / ITEMS_PER_PAGE))
+    const page = Math.min(currentPage, totalPages)
 
-    function handleEdit(pedido: Pedido) {
-        setEditingPedido(pedido)
-        setDialogOpen(true)
-    }
-
-    function handleCloseDialog() {
-        setDialogOpen(false)
-        setEditingPedido(null)
-    }
-
-    function handleDeleteRequest(pedido: Pedido) {
-        setDeletingPedido(pedido)
-    }
-
-    function handleConfirmDelete() {
-        if (!deletingPedido) return
-        const id = deletingPedido.id_pedido
-        deletePedido(id, {
-            onSuccess: () => {
-                sileo.success({ title: "Pedido eliminado" })
-                cancelPedidoNotifications(id).catch(() => {})
-                setDeletingPedido(null)
-            },
-            onError: (error) => {
-                sileo.error({
-                    title: "Error al eliminar",
-                    description: error instanceof Error ? error.message : "Intenta de nuevo.",
-                })
-            },
-        })
-    }
-
-    function handleFilterChange(f: EstadoFilter) {
-        setEstadoFilter(f)
+    const changeVista = (next: Vista) => {
+        setVista(next)
+        setDia(null)
+        setSearch("")
         setCurrentPage(1)
     }
 
-    const activeFilterLabel =
-        estadoFilter === "todos"
-            ? "Todos"
-            : estadoConfig[estadoFilter as PedidoEstado]?.label ?? "Filtro"
+    const openForm = (pedido: Pedido | null) => setForm((f) => ({ open: true, pedido, key: f.key + 1 }))
+    const closeForm = () => {
+        setForm((f) => ({ ...f, open: false }))
+        if (searchParams.has("nuevo")) setSearchParams({}, { replace: true })
+    }
+    const view = (pedido: Pedido | null) =>
+        setSearchParams(pedido ? { open: pedido.id_pedido } : {}, { replace: true })
 
     return (
-        <div className="flex flex-col gap-4 max-w-3xl mx-auto w-full px-3 py-4 sm:px-4 sm:py-4 md:px-0 md:py-8 animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-backwards">
+        <div className="mx-auto grid max-w-3xl gap-4 animate-in fade-in duration-300">
+            <PageHeader title="Pedidos" tour="pedidos">
+                <FilterButton open={showFilters} active={vista !== "pendientes"} onClick={() => setShowFilters((v) => !v)} tourId="estados-pedido" />
+            </PageHeader>
 
-            {/* Header + filtro */}
-            <div className="mb-0">
-                <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                        <button
-                            type="button"
-                            onClick={() => navigate("/app")}
-                            className="rounded-2xl border border-border/50 bg-white/60 dark:bg-white/5 px-3 py-2 text-gray-700 dark:text-white hover:bg-white/80 dark:hover:bg-white/10 backdrop-blur-sm transition"
-                            aria-label="Regresar"
-                        >
-                            <ArrowLeft className="size-5" />
-                        </button>
-                        <h1 className="truncate text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
-                            Pedidos
-                        </h1>
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={() => setShowFilters((v) => !v)}
-                        className="inline-flex items-center gap-2 rounded-2xl border border-border/50 bg-white/60 dark:bg-white/5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-white transition hover:bg-white/80 dark:hover:bg-white/10 backdrop-blur-sm"
-                        aria-expanded={showFilters}
-                    >
-                        <SlidersHorizontal size={15} />
-                        <span className="hidden sm:inline">{activeFilterLabel}</span>
-                    </button>
-                </div>
-
-                {showFilters && (
-                    <div className="mt-3 rounded-2xl border border-border/50 bg-white/60 dark:bg-white/5 backdrop-blur-md p-3 space-y-3">
-                        <div className="flex flex-wrap gap-2">
-                            <button
-                                type="button"
-                                onClick={() => handleFilterChange("todos")}
-                                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                                    estadoFilter === "todos"
-                                        ? "border-[#708C3E] bg-[#708C3E] text-white"
-                                        : "border-border/50 bg-white/60 dark:bg-white/5 text-gray-500 dark:text-gray-400 hover:bg-white/80 dark:hover:bg-white/10"
-                                }`}
-                            >
-                                Todos
+            {showFilters && (
+                <FilterPanel onClear={() => changeVista("pendientes")}>
+                    <div className="flex flex-wrap gap-2">
+                        {VISTAS.map(({ id, label }) => (
+                            <button key={id} type="button" aria-pressed={vista === id} onClick={() => changeVista(id)} className={chipClass(vista === id)}>
+                                {label}
+                                <span className="opacity-80">{pedidos.filter((p) => inVista(p, id)).length}</span>
                             </button>
-                            {estadoKeys.map((s) => {
-                                const count = pedidos.filter((p) => p.estado === s).length
-                                const isActive = estadoFilter === s
-                                const colors =
-                                    s === "en_proceso" ? { idle: "border-[#CF7534]/40 bg-[#CF7534]/15 text-[#CF7534]",        active: "border-[#CF7534] bg-[#CF7534] text-white" } :
-                                    s === "terminado"  ? { idle: "border-[#6FA36A]/40 bg-[#6FA36A]/15 text-[#6FA36A]",        active: "border-[#6FA36A] bg-[#6FA36A] text-white" } :
-                                    s === "entregado"  ? { idle: "border-[#708C3E]/40 bg-[#708C3E]/15 text-[#708C3E]",        active: "border-[#708C3E] bg-[#708C3E] text-white" } :
-                                                         { idle: "border-gray-300 bg-gray-100 text-gray-500 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-400", active: "border-gray-400 bg-gray-400 text-white" }
-                                return (
-                                    <button
-                                        key={s}
-                                        type="button"
-                                        onClick={() => handleFilterChange(s)}
-                                        className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 ${isActive ? colors.active : colors.idle}`}
-                                    >
-                                        {estadoConfig[s].label}
-                                        {count > 0 && (
-                                            <span className={`rounded-full px-1.5 py-0.5 text-[0.6rem] font-bold ${
-                                                isActive ? "bg-white/25 text-white" : "bg-white/60 dark:bg-black/20"
-                                            }`}>
-                                                {count}
-                                            </span>
-                                        )}
-                                    </button>
-                                )
-                            })}
-                        </div>
-
-                        <div className="flex items-center justify-between">
-                            <button
-                                type="button"
-                                onClick={() => { handleFilterChange("todos"); setShowFilters(false) }}
-                                className="text-xs text-[#708C3E] hover:underline"
-                            >
-                                Limpiar filtros
-                            </button>
-                        </div>
+                        ))}
                     </div>
-                )}
-            </div>
-
-            {/* Búsqueda + nuevo */}
-            <div className="flex gap-3">
-                <div className="relative flex-1">
-                    <Search
-                        className="absolute left-3 top-1/2 -translate-y-1/2 z-10 pointer-events-none text-gray-400 dark:text-white/40"
-                        size={16}
-                    />
-                    <input
-                        className="w-full rounded-2xl border border-border/50 bg-white/60 dark:bg-white/5 py-2 pl-9 pr-3 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-[#708C3E]/30 placeholder:text-gray-400 dark:placeholder:text-white/20"
-                        placeholder="Buscar pedido o cliente…"
-                        value={search}
-                        onChange={(e) => {
-                            setSearch(e.target.value)
-                            setCurrentPage(1)
-                        }}
-                    />
-                </div>
-                <button
-                    type="button"
-                    onClick={handleAdd}
-                    className="shrink-0 rounded-2xl bg-[#708C3E] p-2.5 text-white transition hover:bg-[#5f7634]"
-                    aria-label="Agregar pedido"
-                    title="Agregar pedido"
-                >
-                    <Plus className="size-5" />
-                </button>
-            </div>
-
-            {/* Grid */}
-            {isLoading ? (
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                    {Array.from({ length: 8 }).map((_, i) => (
-                        <div
-                            key={`skeleton-ped-${i}`}
-                            className="animate-pulse rounded-2xl border border-border/50 bg-white/60 dark:bg-white/5 backdrop-blur-md overflow-hidden"
-                        >
-                            <div className="aspect-4/3 w-full bg-gray-200 dark:bg-white/10" />
-                            <div className="p-3 space-y-2">
-                                <div className="h-4 w-3/4 rounded-full bg-gray-200 dark:bg-white/10" />
-                                <div className="h-3 w-1/2 rounded-full bg-gray-200 dark:bg-white/10" />
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            ) : filtered.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
-                    <div className="flex size-16 items-center justify-center rounded-full bg-[#708C3E]/10">
-                        <ClipboardList className="size-7 text-[#708C3E]" />
-                    </div>
-                    <p className="text-base font-semibold text-gray-900 dark:text-white">
-                        {search || estadoFilter !== "todos" ? "Sin resultados" : "Aún no hay pedidos"}
-                    </p>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                        {search || estadoFilter !== "todos"
-                            ? "Intentá con otra palabra o cambiá el filtro"
-                            : "Registrá el primer encargo"}
-                    </p>
-                    {!search && estadoFilter === "todos" && (
-                        <button
-                            type="button"
-                            onClick={handleAdd}
-                            className="mt-2 inline-flex items-center gap-1.5 rounded-2xl bg-[#708C3E] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#5f7634]"
-                        >
-                            <Plus className="size-4" />
-                            Agregar primer pedido
-                        </button>
-                    )}
-                </div>
-            ) : (
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                    {paginated.map((pedido) => (
-                        <PedidoCard
-                            key={pedido.id_pedido}
-                            pedido={pedido}
-                            onView={setViewingPedido}
-                            onEdit={handleEdit}
-                            onDelete={handleDeleteRequest}
-                        />
-                    ))}
-                </div>
+                </FilterPanel>
             )}
 
-            {totalPages > 1 && (
-                <AppPagination
-                    currentPage={currentPage}
-                    totalPages={totalPages}
-                    onPageChange={setCurrentPage}
-                    className="pt-4"
-                />
-            )}
+            <div className="flex gap-2">
+                <SearchInput value={search} onChange={(v) => { setSearch(v); setCurrentPage(1) }} placeholder="Buscar pedido o cliente" className="min-w-0 flex-1" />
+                <IconAction primary icon={Plus} label="Nuevo pedido" onClick={() => openForm(null)} tourId="nuevo-pedido" />
+            </div>
 
-            {!isLoading && pedidos.length > 0 && (
-                <p className="text-center text-xs font-medium uppercase tracking-widest text-gray-400 dark:text-white/25">
-                    {pedidos.length} {pedidos.length === 1 ? "pedido" : "pedidos"} en total
+            {error && (
+                <p className="rounded-2xl bg-amber-100 px-4 py-3 text-sm text-amber-950 dark:bg-amber-500/15 dark:text-amber-100">
+                    No se pudieron actualizar los pedidos. Revisá el internet.
                 </p>
             )}
 
+            {grouped && !isLoading && (
+                <SemanaPedidos pendientes={pedidos.filter(isPendiente)} dia={dia} onDia={setDia} />
+            )}
+
+            <div data-tour="lista-pedidos" className="grid gap-5">
+                {isLoading ? (
+                    [0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-2xl" />)
+                ) : visible.length === 0 ? (
+                    <EmptyState
+                        icon={ClipboardList}
+                        title={query ? "No encontramos ese pedido" : vista === "pendientes" ? "No hay pedidos pendientes" : "Nada por aquí todavía"}
+                        description={query ? "Probá con otra palabra." : vista === "pendientes" ? "Cuando te encarguen algo, tocá el botón + y anotalo." : undefined}
+                    />
+                ) : grouped ? (
+                    groups.map((group) => (
+                        <section key={group.id} className="grid gap-3">
+                            <h2 className={cn("text-base font-semibold", group.id === "atrasado" && "text-red-700 dark:text-red-300")}>
+                                {group.label} ({group.items.length})
+                            </h2>
+                            <ul className="grid gap-3">
+                                {group.items.map((p) => <PedidoCard key={p.id_pedido} pedido={p} onView={view} />)}
+                            </ul>
+                        </section>
+                    ))
+                ) : (
+                    <>
+                        <ul className="grid gap-3">
+                            {visible.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE).map((p) => (
+                                <PedidoCard key={p.id_pedido} pedido={p} onView={view} />
+                            ))}
+                        </ul>
+                        <AppPagination currentPage={page} totalPages={totalPages} onPageChange={setCurrentPage} />
+                    </>
+                )}
+            </div>
+
             <PedidoDetailDialog
-                open={!!viewingPedido}
-                onClose={() => setViewingPedido(null)}
-                pedido={viewingPedido}
+                pedido={viewing}
+                onClose={() => view(null)}
                 onEdit={(p) => {
-                    setViewingPedido(null)
-                    handleEdit(p)
+                    view(null)
+                    openForm(p)
                 }}
             />
 
-            <PedidoFormDialog
-                key={editingPedido ? `edit-${editingPedido.id_pedido}` : `add-${dialogOpen}`}
-                open={dialogOpen}
-                onClose={handleCloseDialog}
-                pedido={editingPedido}
-            />
-
-            <ConfirmModal
-                open={!!deletingPedido}
-                onOpenChange={(v) => !v && setDeletingPedido(null)}
-                onConfirm={handleConfirmDelete}
-                title="Eliminar pedido"
-                description={`¿Eliminar "${deletingPedido?.descripcion.slice(0, 60)}${(deletingPedido?.descripcion.length ?? 0) > 60 ? "…" : ""}"? Esta acción no se puede deshacer.`}
-                confirmText="Eliminar"
-                isLoading={isDeleting}
-            />
+            <PedidoFormDialog key={form.key} open={form.open} onClose={closeForm} pedido={form.pedido} />
         </div>
     )
 }

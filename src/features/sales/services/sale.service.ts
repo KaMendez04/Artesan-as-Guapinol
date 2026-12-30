@@ -61,3 +61,24 @@ export async function updateSale(payload: {
   const { error } = await supabase.from("Sale").update(update).eq("idSale", payload.idSale)
   if (error) throw error
 }
+
+async function deleteSaleRow(idSale: string) {
+  const { data, error } = await supabase.from("Sale").delete().eq("idSale", idSale).select("idSale")
+  if (error) throw error
+  if (data.length === 0) throw new Error("No se borró: la venta ya no existe o falta permiso.")
+}
+
+/**
+ * Primero se intenta borrar la venta: si no hay permiso, falla antes de tocar los artículos.
+ * 23503 = la base pide quitar antes los artículos.
+ */
+export async function deleteSale(idSale: string): Promise<void> {
+  try {
+    await deleteSaleRow(idSale)
+  } catch (error) {
+    if ((error as { code?: string }).code !== "23503") throw error
+    const { error: linesError } = await supabase.from("SaleLine").delete().eq("idSale", idSale)
+    if (linesError) throw linesError
+    await deleteSaleRow(idSale)
+  }
+}

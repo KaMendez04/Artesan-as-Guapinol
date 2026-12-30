@@ -71,3 +71,10 @@ export async function uploadImage(file: File) {
 export function isCloudinaryUrl(url: string) {
     return url && url.includes('res.cloudinary.com');
 }
+
+
+/** Miniatura liviana de una foto de Cloudinary; otras direcciones quedan igual. */
+export function thumbnailUrl(url: string, width: number, height: number) {
+    if (!isCloudinaryUrl(url)) return url;
+    return url.replace('/upload/', `/upload/c_fill,w_${width},h_${height},q_auto,f_auto/`);
+}

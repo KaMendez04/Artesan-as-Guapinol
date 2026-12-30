@@ -1,21 +1,23 @@
-import { useQuery } from "@tanstack/react-query"
-import { supabase } from "@/lib/supabase"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { getStorePhone, saveStorePhone } from "../services/storePhone.service"
 
 const FALLBACK_PHONE = "+50684131678"
+const storePhoneKey = ["store-phone"] as const
 
 export function useStorePhone() {
   return useQuery({
-    queryKey: ["store-phone"],
-    queryFn: async () => {
-      try {
-        const { data } = await supabase.rpc("get_store_whatsapp_phone")
-        return (data as string | null) ?? null
-      } catch {
-        return null
-      }
-    },
+    queryKey: storePhoneKey,
+    queryFn: getStorePhone,
     staleTime: 1000 * 60 * 10,
     retry: 0,
+  })
+}
+
+export function useSaveStorePhone() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: saveStorePhone,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: storePhoneKey }),
   })
 }
 

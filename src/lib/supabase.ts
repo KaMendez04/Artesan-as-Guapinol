@@ -36,11 +36,26 @@ const localStorageAdapter: SupportedStorage = {
   },
 }
 
+const storage = isNative ? capacitorStorage : localStorageAdapter
+const storageKey = `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`
+
+/** El enlace del correo "Olvidé mi contraseña" trae esto en la dirección. */
+export const openedFromRecoveryLink = window.location.hash.includes("type=recovery")
+
+/**
+ * ¿Hay una sesión guardada en este dispositivo?
+ * No usa internet a propósito: sin señal, la app debe seguir abriendo.
+ */
+export async function hasStoredSession(): Promise<boolean> {
+  return Boolean(await storage.getItem(storageKey))
+}
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
-    storage: isNative ? capacitorStorage : localStorageAdapter,
+    storage,
+    storageKey,
   },
 })

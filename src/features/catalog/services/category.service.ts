@@ -85,31 +85,33 @@ export async function deactivateCategory(id: number): Promise<Category> {
     return updateCategory(id, { state: "inactive" })
 }
 
-export async function createCatalogShare(name?: string, categoryId?: number): Promise<CatalogShare> {
+async function findCatalogShare(categoryId: number | null): Promise<CatalogShare | null> {
+    const query = supabase.from("CatalogShare").select().eq("is_active", true)
+    const { data, error } = await (categoryId === null
+        ? query.is("category_id", null).eq("name", "General")
+        : query.eq("category_id", categoryId)
+    ).order("created_at").limit(1)
+
+    if (error) throw new Error(`Error al buscar enlace: ${error.message}`)
+
+    return data[0] ?? null
+}
+
+/** Enlace del catálogo completo o de una categoría. Reutiliza el que ya exista. */
+export async function getOrCreateCatalogShare(category?: Pick<Category, "idCategory" | "name">): Promise<CatalogShare> {
+    const existing = await findCatalogShare(category?.idCategory ?? null)
+    if (existing) return existing
+
     const { data, error } = await supabase
         .from("CatalogShare")
         .insert([{
-            name: name ?? "Enlace compartido",
-            category_id: categoryId ?? null
+            name: category ? `Categoría: ${category.name}` : "General",
+            category_id: category?.idCategory ?? null
         }])
         .select()
         .single()
 
     if (error) throw new Error(`Error al crear enlace compartido: ${error.message}`)
-
-    return data
-}
-
-export async function getGeneralCatalogShare(): Promise<CatalogShare | null> {
-    const { data, error } = await supabase
-        .from("CatalogShare")
-        .select()
-        .is("category_id", null)
-        .eq("name", "General")
-        .eq("is_active", true)
-        .maybeSingle()
-
-    if (error) throw new Error(`Error al buscar enlace general: ${error.message}`)
 
     return data
 }

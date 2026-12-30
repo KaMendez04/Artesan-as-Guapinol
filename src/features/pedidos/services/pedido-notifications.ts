@@ -43,9 +43,9 @@ export async function requestNotificationPermission(): Promise<boolean> {
 
 export async function schedulePedidoNotifications(pedido: Pedido): Promise<void> {
     if (!Capacitor.isNativePlatform()) return
-    if (!ACTIVE_STATES.includes(pedido.estado)) return
-
+    // Primero se quitan los anteriores: si ya se entregó, no debe avisar más.
     await cancelPedidoNotifications(pedido.id_pedido)
+    if (!ACTIVE_STATES.includes(pedido.estado)) return
 
     const clienteStr = pedido.nombre_cliente ? ` · ${pedido.nombre_cliente}` : ""
     const desc = pedido.descripcion.length > 70

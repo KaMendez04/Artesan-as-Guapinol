@@ -1,192 +1,133 @@
 import { useState } from "react"
+import { ChevronRight, Plus, ShoppingBag, Trash2 } from "lucide-react"
 import { useNavigate } from "react-router-dom"
-import { ArrowLeft, Plus, Pencil, ChevronDown } from "lucide-react"
-import { AddSaleLineDialog } from "../components/AddSaleLineDialog"
-import { EditSaleLineDialog } from "../components/EditSaleLineDialog"
-import { formatCRC } from "../utils/date"
+import { sileo } from "sileo"
+import { PageHeader } from "@/shared/components/layout/PageHeader"
+import { AppPagination } from "@/shared/components/ui/AppPagination"
+import { ConfirmModal } from "@/shared/components/ui/confirm-modal"
+import { EmptyState } from "@/shared/components/ui/empty-state"
+import { cardClass, dangerButtonClass, primaryButtonClass } from "@/shared/components/ui/field"
+import { useTour } from "@/shared/tour/useTour"
+import { cn } from "@/shared/utils"
+import { formatColones } from "@/shared/utils/money"
+import { SaleLineDialog } from "../components/SaleLineDialog"
+import { SaleTotals } from "../components/SaleTotals"
+import { useDeleteSale } from "../hooks/useDeleteSale"
 import { useSaleDetailData } from "../hooks/useSaleDetailData"
 import type { SaleLine } from "../services/saleLine.service"
-import { AppPagination } from "@/shared/components/ui/AppPagination"
+import { formatSaleDate } from "../utils/date"
+
+function paymentLabel(line: SaleLine) {
+  if (line.oweMoney) return "Fiado"
+  return line.sinpe ? "SINPE" : "Efectivo"
+}
 
 export default function SaleDetailPage() {
   const navigate = useNavigate()
+  const { mutate: deleteSale, isPending: deleting } = useDeleteSale()
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const {
-    idSale,
-    validCategories,
-    placeName,
-    totals,
-    categoryNameById,
-    orderedLines,
-    paginatedLines,
-    currentPage,
-    setCurrentPage,
-    totalPages
+    idSale, sale, validCategories, placeName, totals, categoryNameById,
+    orderedLines, paginatedLines, currentPage, setCurrentPage, totalPages,
   } = useSaleDetailData()
 
-  const [showSummaryDetails, setShowSummaryDetails] = useState(false)
-  const [openAdd, setOpenAdd] = useState(false)
-  const [openEdit, setOpenEdit] = useState(false)
-  const [selectedLine, setSelectedLine] = useState<SaleLine | null>(null)
-  const [addKey, setAddKey] = useState(0)
+  const [dialog, setDialog] = useState<{ open: boolean; line: SaleLine | null; key: number }>({
+    open: false,
+    line: null,
+    key: 0,
+  })
+
+  useTour("venta", !!sale)
+
+  const openDialog = (line: SaleLine | null) => {
+    // Los que aún no se envían tienen un número temporal negativo.
+    if (line && line.idSaleLine < 0) {
+      sileo.info({ title: "Todavía no se ha enviado", description: "Lo podrás editar cuando vuelva el internet." })
+      return
+    }
+    setDialog((d) => ({ open: true, line, key: d.key + 1 }))
+  }
+
+  const handleDelete = () =>
+    deleteSale(idSale, {
+      onSuccess: () => {
+        sileo.success({ title: "Venta borrada" })
+        navigate("/app/ventas", { replace: true })
+      },
+      onError: () => {
+        setConfirmDelete(false)
+        sileo.error({ title: "No se pudo borrar", description: "Revisá el internet e intentá otra vez." })
+      },
+    })
 
   return (
-    <div className="min-h-screen bg-background text-gray-900 dark:text-white animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-backwards">
-      <div className="mx-auto max-w-3xl p-4 md:p-8">
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate("/app/ventas")}
-              className="rounded-2xl border border-gray-200 bg-white px-3 py-2 text-gray-700 transition hover:bg-gray-50
-                         dark:border-white/10 dark:bg-black/30 dark:text-white dark:hover:bg-black/40"
-              aria-label="Regresar"
-              title="Regresar"
-            >
-              <ArrowLeft className="size-5" />
-            </button>
+    <div className="mx-auto grid max-w-3xl gap-4 animate-in fade-in duration-300">
+      <PageHeader title={placeName} subtitle={sale ? formatSaleDate(sale.dateSale) : undefined} tour="venta" />
 
-            <h1 className="text-2xl font-bold tracking-tight">{placeName}</h1>
-          </div>
+      <SaleTotals totals={totals} />
 
-          <button
-            type="button"
-            onClick={() => {
-              setAddKey((k) => k + 1)
-              setOpenAdd(true)
-            }}
-            className="rounded-2xl bg-[#708C3E] p-2.5 text-white transition hover:bg-[#5f7634]"
-            aria-label="Agregar"
-            title="Agregar"
-          >
-            <Plus size={18} />
-          </button>
-        </div>
+      <button type="button" onClick={() => openDialog(null)} data-tour="agregar-articulo" className={primaryButtonClass}>
+        <Plus className="size-5" />
+        Agregar artículo
+      </button>
 
-        <div className="rounded-3xl p-4 md:p-6">
-          <div className="mt-5 rounded-2xl border border-border/50 bg-white/60 dark:bg-white/5 backdrop-blur-md px-4 py-3">
-            <div className="flex items-center justify-between">
-              <div className="min-w-0">
-                <div className="text-xs text-gray-700 dark:text-white/60">
-                  Vendido (subtotal)
-                </div>
-                <div className="text-md font-bold tabular-nums text-gray-900 dark:text-white whitespace-nowrap">
-                  {formatCRC(totals.subtotal)}
-                </div>
-              </div>
-
+      {orderedLines.length === 0 ? (
+        <EmptyState icon={ShoppingBag} title="Todavía no hay artículos" description="Agregá lo que vendiste en este lugar." />
+      ) : (
+        <ul data-tour="articulos-venta" className={cn(cardClass, "divide-y divide-border overflow-hidden")}>
+          {paginatedLines.map((line) => (
+            <li key={line.idSaleLine}>
               <button
                 type="button"
-                onClick={() => setShowSummaryDetails((v) => !v)}
-                className="inline-flex items-center gap-2 rounded-2xl border border-border/50 bg-white/60 dark:bg-white/5 px-3 py-2 text-sm font-medium
-                           text-gray-700 dark:text-white transition hover:bg-white/80 dark:hover:bg-white/10 backdrop-blur-sm"
+                onClick={() => openDialog(line)}
+                className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-muted"
               >
-                <ChevronDown
-                  size={15}
-                  className={`transition-transform ${showSummaryDetails ? "rotate-180" : ""}`}
-                />
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-sm font-bold text-brand">
+                  {line.qty}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold break-words">
+                    {categoryNameById.get(line.idCategory) ?? "Artículo"}
+                  </span>
+                  <span className={cn("text-xs", line.oweMoney ? "font-semibold text-red-700 dark:text-red-300" : "text-muted-foreground")}>
+                    {paymentLabel(line)}
+                  </span>
+                </span>
+                <span className="text-sm font-bold whitespace-nowrap tabular-nums">{formatColones(line.subtotal)}</span>
+                <ChevronRight className="size-5 shrink-0 opacity-40" />
               </button>
-            </div>
+            </li>
+          ))}
+        </ul>
+      )}
 
-            {showSummaryDetails && (
-              <div className="mt-3 border-t border-gray-100 pt-3 dark:border-white/10">
-                <div className="grid grid-cols-2 gap-y-2 text-sm">
-                  <span className="text-xs text-red-400">Deben</span>
-                  <span className="text-right text-xs font-medium tabular-nums text-red-400 whitespace-nowrap">
-                    {formatCRC(totals.deben)}
-                  </span>
-                  <span className="text-xs text-green-800 dark:text-[#708C3E]">Ganancia total</span>
-                  <span className="text-right text-xs font-semibold tabular-nums text-green-800 dark:text-[#708C3E] whitespace-nowrap">
-                    {formatCRC(totals.total)}
-                  </span>
-                  <div className="col-span-2 mt-1 border-t border-gray-100 pt-3 dark:border-white/10" />
-                  <span className="text-xs text-gray-700 dark:text-white/75">Efectivo</span>
-                  <span className="text-right text-xs font-medium tabular-nums text-gray-900 dark:text-white whitespace-nowrap">
-                    {formatCRC(totals.efectivo)}
-                  </span>
-                  <span className="text-xs text-gray-700 dark:text-white/75">SINPE</span>
-                  <span className="text-right text-xs font-medium tabular-nums text-gray-900 dark:text-white whitespace-nowrap">
-                    {formatCRC(totals.sinpe)}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
+      <AppPagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
 
-          <div className="mt-5 rounded-3xl border border-border/50 bg-white/60 dark:bg-white/5 backdrop-blur-md p-4 md:p-5 overflow-hidden">
-            <div className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-x-2 gap-y-1 border-b border-gray-200 pb-2 text-xs font-semibold text-gray-500 md:grid-cols-[70px_1fr_120px_92px] md:gap-x-3 md:text-xs dark:border-white/10 dark:text-white/60">
-              <div>#</div>
-              <div>Artículo</div>
-              <div className="text-right">Subtotal</div>
-              <div className="text-right">Editar</div>
-            </div>
+      {sale && (
+        <button type="button" onClick={() => setConfirmDelete(true)} data-tour="borrar-venta" className={dangerButtonClass}>
+          <Trash2 className="size-5" />
+          Borrar esta venta
+        </button>
+      )}
 
-            {orderedLines.length === 0 ? (
-              <div className="py-6 text-sm text-gray-600 dark:text-white/70">Sin artículos aún.</div>
-            ) : (
-              <>
-                <div className="divide-y divide-gray-200 dark:divide-white/10">
-                  {paginatedLines.map((ln) => (
-                    <div
-                      key={ln.idSaleLine}
-                      className="grid grid-cols-[auto_1fr_auto_auto] items-start gap-x-2 gap-y-1 py-4 md:grid-cols-[70px_1fr_120px_92px] md:gap-3"
-                    >
-                      <div className="pt-0.5 text-xs font-medium text-gray-700 dark:text-white/80 md:text-sm">{ln.qty}</div>
-                      <div className="min-w-0">
-                        <div className="break-words text-xs font-semibold text-gray-900 dark:text-white md:truncate md:text-sm overflow-hidden">
-                          {categoryNameById.get(ln.idCategory) ?? `Categoría #${ln.idCategory}`}
-                        </div>
-                        <div className={["text-xs", ln.oweMoney ? "text-red-600/80 dark:text-red-500/40" : ""].join(" ")}>
-                          {ln.oweMoney ? "Fiado" : ln.sinpe ? "Pagado · SINPE" : "Pagado · Efectivo"}
-                        </div>
-                      </div>
-                      <div className="pt-0.5 text-right text-xs font-semibold text-gray-900 dark:text-white whitespace-nowrap md:text-sm">
-                        {formatCRC(Number(ln.subtotal))}
-                      </div>
-                      <div className="text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedLine(ln)
-                            setOpenEdit(true)
-                          }}
-                          className="inline-flex items-center justify-center rounded-xl border border-border/50 bg-white/60 dark:bg-white/5 p-1.5 transition hover:bg-white/80 dark:hover:bg-white/10 backdrop-blur-sm md:p-2"
-                        >
-                          <Pencil size={14} className="text-gray-700 dark:text-white md:size-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+      <ConfirmModal
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        onConfirm={handleDelete}
+        title="¿Borrar esta venta?"
+        description={`Se borra la venta de ${placeName}${orderedLines.length > 0 ? ` por ${formatColones(totals.subtotal)}, con todos sus artículos` : ""}. Esto no se puede deshacer.`}
+        confirmText="Sí, borrar"
+        isLoading={deleting}
+      />
 
-              </>
-            )}
-          </div>
-
-          <AppPagination
-            currentPage={currentPage}
-            totalPages={totalPages}
-            onPageChange={setCurrentPage}
-            className="mt-4"
-          />
-
-          <AddSaleLineDialog
-            key={`add-${addKey}`}
-            open={openAdd}
-            onClose={() => setOpenAdd(false)}
-            idSale={idSale}
-            categories={validCategories}
-          />
-
-          <EditSaleLineDialog
-            key={selectedLine?.idSaleLine ?? "edit-idle"}
-            open={openEdit}
-            onClose={() => setOpenEdit(false)}
-            idSale={idSale}
-            categories={validCategories}
-            line={selectedLine}
-          />
-        </div>
-      </div>
+      <SaleLineDialog
+        key={dialog.key}
+        open={dialog.open}
+        onClose={() => setDialog((d) => ({ ...d, open: false }))}
+        idSale={idSale}
+        categories={validCategories}
+        line={dialog.line}
+      />
     </div>
   )
 }

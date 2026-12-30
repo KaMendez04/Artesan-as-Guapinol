@@ -2,12 +2,12 @@ import {
     Dialog,
     DialogContent,
     DialogDescription,
-    DialogFooter,
     DialogHeader,
     DialogTitle,
 } from "@/shared/components/ui/dialog"
-import { Button } from "@/shared/components/ui/button"
+import { primaryButtonClass, secondaryButtonClass } from "@/shared/components/ui/field"
 import { AlertTriangle } from "lucide-react"
+import { cn } from "@/shared/utils"
 
 interface ConfirmModalProps {
     open: boolean
@@ -26,53 +26,46 @@ export function ConfirmModal({
     onOpenChange,
     onConfirm,
     title = "Confirmar acción",
-    description = "¿Estás seguro de que deseas realizar esta acción? Esta acción no se puede deshacer.",
+    description = "Esta acción no se puede deshacer.",
     confirmText = "Confirmar",
     cancelText = "Cancelar",
     variant = "destructive",
     isLoading = false
 }: ConfirmModalProps) {
+    const destructive = variant === "destructive"
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[400px] border-0 rounded-3xl shadow-2xl bg-white dark:bg-[#0b0b0b] p-6">
-                <DialogHeader className="flex flex-col items-center gap-4 text-center">
-                    <div className={`flex size-14 items-center justify-center rounded-2xl ${variant === 'destructive' ? 'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-[#708C3E]/10 text-[#708C3E]'}`}>
+            <DialogContent showCloseButton={false} className="rounded-3xl border-0 bg-card p-6 sm:max-w-[420px]">
+                <DialogHeader className="items-center gap-3 text-center sm:text-center">
+                    <div className={cn(
+                        "flex size-14 items-center justify-center rounded-full",
+                        destructive ? "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300" : "bg-brand/10 text-brand"
+                    )}>
                         <AlertTriangle className="size-7" />
                     </div>
-                    <div className="space-y-2">
-                        <DialogTitle className="text-xl font-bold tracking-tight text-gray-900 dark:text-white">
-                            {title}
-                        </DialogTitle>
-                        <DialogDescription className="text-sm text-gray-500 dark:text-gray-400">
-                            {description}
-                        </DialogDescription>
-                    </div>
+                    <DialogTitle className="text-2xl leading-tight font-bold">{title}</DialogTitle>
+                    <DialogDescription className="text-sm text-muted-foreground">{description}</DialogDescription>
                 </DialogHeader>
 
-                <DialogFooter className="flex flex-row gap-3 sm:justify-center mt-4">
-                    <Button
+                <div className="mt-2 grid gap-3">
+                    <button
                         type="button"
-                        variant={variant === "destructive" ? "destructive" : "default"}
                         onClick={onConfirm}
                         disabled={isLoading}
-                        className={`flex-1 rounded-2xl h-11 font-semibold transition-all ${
-                            variant !== "destructive"
-                                ? "bg-[#708C3E] hover:bg-[#5E7634] text-white"
-                                : "bg-red-600 hover:bg-red-700 text-white"
-                        }`}
+                        className={cn(primaryButtonClass, destructive && "bg-red-700 text-white shadow-none hover:bg-red-800")}
                     >
-                        {isLoading ? "Procesando..." : confirmText}
-                    </Button>
-                    <Button
+                        {isLoading ? "Un momento…" : confirmText}
+                    </button>
+                    <button
                         type="button"
-                        variant="ghost"
                         onClick={() => onOpenChange(false)}
                         disabled={isLoading}
-                        className="flex-1 rounded-2xl h-11 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 font-medium transition-all"
+                        className={secondaryButtonClass}
                     >
                         {cancelText}
-                    </Button>
-                </DialogFooter>
+                    </button>
+                </div>
             </DialogContent>
         </Dialog>
     )

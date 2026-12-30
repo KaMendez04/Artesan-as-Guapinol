@@ -1,32 +1,77 @@
-import type { Place } from "../services/place.service"
+import { useState } from "react"
+import { Check, MapPin, Plus } from "lucide-react"
+import { sileo } from "sileo"
+import { SearchInput } from "@/shared/components/ui/search-input"
+import { secondaryButtonClass } from "@/shared/components/ui/field"
+import { cn } from "@/shared/utils"
+import { useCreatePlace, usePlaces } from "../hooks/usePlace"
+import { isPlaceVisible } from "../services/place.service"
 
-type Props = {
-  places: Place[]
-  value: number | ""
-  onChange: (value: number | "") => void
+interface PlacePickerProps {
+  value: number | null
+  onChange: (idPlace: number | null) => void
 }
 
-export function PlacePicker({ places, value, onChange }: Props) {
+/** Un solo campo para buscar, elegir o crear un lugar. Se editan y borran en Ajustes. */
+export function PlacePicker({ value, onChange }: PlacePickerProps) {
+  const { data: allPlaces = [], isLoading } = usePlaces()
+  const { mutate: createPlace, isPending: creating } = useCreatePlace()
+  const [search, setSearch] = useState("")
+
+  const places = allPlaces.filter(isPlaceVisible)
+  const query = search.trim().toLowerCase()
+  const matches = places.filter((p) => p.name.toLowerCase().includes(query))
+  const exactExists = places.some((p) => p.name.trim().toLowerCase() === query)
+
+  const handleCreate = () =>
+    createPlace(search, {
+      onSuccess: (place) => {
+        onChange(place.idPlace)
+        setSearch("")
+      },
+      onError: () =>
+        sileo.error({ title: "No se pudo crear el lugar", description: "Revisá el internet e intentá otra vez." }),
+    })
+
   return (
-    <div className="space-y-2">
-      <label htmlFor="place-trigger" className="text-sm font-medium text-gray-700 dark:text-gray-200 cursor-pointer">
-           Lugar
-      </label>
+    <div className="grid gap-2">
+      <SearchInput value={search} onChange={setSearch} placeholder="Buscar o escribir uno nuevo" />
 
-      <select
-        id="place-trigger"
-        value={value}
-        onChange={(e) => onChange(e.target.value ? Number(e.target.value) : "")}
-        className="w-full rounded-2xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 outline-none focus:ring-2 focus:ring-[#708C3E]/30"
-      >
-        <option value="">Seleccioná un lugar</option>
+      {query && !exactExists && (
+        <button type="button" onClick={handleCreate} disabled={creating} className={cn(secondaryButtonClass, "border-brand text-brand")}>
+          <Plus className="size-5 shrink-0" />
+          <span className="truncate">{creating ? "Creando…" : `Crear “${search.trim()}”`}</span>
+        </button>
+      )}
 
-        {places.map((p: Place) => (
-          <option key={p.idPlace} value={p.idPlace}>
-            {p.name}
-          </option>
-        ))}
-      </select>
+      <ul className="grid max-h-64 gap-2 overflow-y-auto">
+        {matches.map((place) => {
+          const selected = place.idPlace === value
+          return (
+            <li
+              key={place.idPlace}
+              className={cn(
+                "flex items-center rounded-2xl border",
+                selected ? "border-brand bg-brand/10" : "border-border"
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => onChange(place.idPlace)}
+                aria-pressed={selected}
+                className="flex min-h-12 min-w-0 flex-1 items-center gap-3 px-4 py-2 text-left text-sm font-medium"
+              >
+                {selected ? <Check className="size-5 shrink-0 text-brand" /> : <MapPin className="size-5 shrink-0 opacity-50" />}
+                <span className="break-words">{place.name}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+
+      {!isLoading && places.length === 0 && !query && (
+        <p className="py-2 text-sm text-muted-foreground">Escribí el nombre del primer lugar donde vendés.</p>
+      )}
     </div>
   )
 }

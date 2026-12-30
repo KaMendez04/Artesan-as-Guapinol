@@ -1,21 +1,41 @@
 import "./App.css"
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom"
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom"
+import { openedFromRecoveryLink } from "@/lib/supabase"
 import { ThemedToaster } from "@/shared/components/ui/themed-toaster"
 import AppLayout from "@/shared/components/layout/AppLayout"
+import ProtectedRoute from "@/shared/components/layout/ProtectedRoute"
 import DashboardPage from "@/features/dashboard/pages/DashboardPage"
 import CatalogPage from "@/features/catalog/pages/CatalogPage"
+import CategoryPage from "@/features/catalog/pages/CategoryPage"
 import PublicCatalogPage from "@/features/catalog/pages/PublicCatalogPage"
-import CategoryProductsPage from "@/features/catalog/pages/CategoryProductsPage"
 import SalesPage from "./features/sales/pages/SalesPage"
 import SaleDetailPage from "./features/sales/pages/SaleDetailPage"
 import ReportsPage from "./features/reports/pages/ReportsPage"
 import SettingsPage from "./features/settings/pages/SettingsPage"
+import ThemesPage from "./features/settings/pages/ThemesPage"
+import PlacesPage from "./features/settings/pages/PlacesPage"
 import PurchasesPage from "./features/purchases/pages/PurchasesPage"
 import PedidosPage from "./features/pedidos/pages/PedidosPage"
-import { OfflineSyncManager } from "@/shared/components/OfflineSyncManager"
-import LoginPage from "./features/login/LoginPage"
+import LoginPage from "./features/auth/pages/LoginPage"
+import RecoverPasswordPage from "./features/auth/pages/RecoverPasswordPage"
+import NewPasswordPage from "./features/auth/pages/NewPasswordPage"
+import GoodbyePage from "./features/auth/pages/GoodbyePage"
 import { HardwareBackButton } from "@/shared/components/HardwareBackButton"
+import { SeasonOverlay } from "@/shared/season/SeasonOverlay"
 import { NotificationHandler } from "@/shared/components/NotificationHandler"
+
+/** Si Supabase manda el enlace de recuperar a la raíz, igual llega a donde debe. */
+function RootRedirect() {
+  const { hash } = useLocation()
+  if (openedFromRecoveryLink) return <Navigate to={{ pathname: "/nueva-contrasena", hash }} replace />
+  return <Navigate to="/login" replace />
+}
+
+/** Dirección vieja de una categoría. */
+function OldCategoryRedirect() {
+  const { id } = useParams()
+  return <Navigate to={`/app/catalogo/${id}`} replace />
+}
 
 function App() {
   return (
@@ -23,26 +43,31 @@ function App() {
       <HardwareBackButton />
       <NotificationHandler />
       <ThemedToaster />
-      <OfflineSyncManager />
+      <SeasonOverlay />
 
       <Routes>
-        {/* Root -> Login */}
-        <Route path="/" element={<Navigate to="/login" replace />} />
+        <Route path="/" element={<RootRedirect />} />
 
-        {/* Login */}
+        {/* Entrar */}
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/recuperar" element={<RecoverPasswordPage />} />
+        <Route path="/nueva-contrasena" element={<NewPasswordPage />} />
+        <Route path="/hasta-pronto" element={<GoodbyePage />} />
 
         {/* App privada */}
-        <Route path="/app" element={<AppLayout />}>
+        <Route path="/app" element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
           <Route index element={<DashboardPage />} />
           <Route path="ventas" element={<SalesPage />} />
           <Route path="ventas/:idSale" element={<SaleDetailPage />} />
           <Route path="catalogo" element={<CatalogPage />} />
-          <Route path="catalogo/:id/productos" element={<CategoryProductsPage />} />
+          <Route path="catalogo/:id" element={<CategoryPage />} />
+          <Route path="catalogo/:id/productos" element={<OldCategoryRedirect />} />
           <Route path="reportes" element={<ReportsPage />} />
           <Route path="compras" element={<PurchasesPage />} />
           <Route path="pedidos" element={<PedidosPage />} />
           <Route path="ajustes" element={<SettingsPage />} />
+          <Route path="ajustes/temas" element={<ThemesPage />} />
+          <Route path="ajustes/lugares" element={<PlacesPage />} />
         </Route>
 
         {/* Públicas */}

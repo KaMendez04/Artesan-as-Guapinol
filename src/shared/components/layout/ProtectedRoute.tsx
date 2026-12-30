@@ -1,37 +1,22 @@
 import { useEffect, useState } from "react"
 import { Navigate } from "react-router-dom"
-import { supabase } from "@/lib/supabase"
+import { hasStoredSession, supabase } from "@/lib/supabase"
+import { BrandSplash } from "@/shared/components/BrandSplash"
 
-export default function ProtectedRoute({
-  children,
-}: {
-  children: React.ReactNode
-}) {
-  const [loading, setLoading] = useState(true)
-  const [hasSession, setHasSession] = useState(false)
+/** Solo deja pasar si hay sesión. Funciona también sin internet. */
+export default function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const [status, setStatus] = useState<"checking" | "in" | "out">("checking")
 
   useEffect(() => {
     let active = true
 
-    const checkSession = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession()
+    hasStoredSession().then((stored) => {
+      if (active) setStatus(stored ? "in" : "out")
+    })
 
-      if (!active) return
-
-      setHasSession(!!session)
-      setLoading(false)
-    }
-
-    checkSession()
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return
-      setHasSession(!!session)
-      setLoading(false)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      // Sin señal Supabase puede avisar "sin sesión" al iniciar; solo cuenta una salida real.
+      if (active && event === "SIGNED_OUT") setStatus("out")
     })
 
     return () => {
@@ -40,17 +25,7 @@ export default function ProtectedRoute({
     }
   }, [])
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        Cargando...
-      </div>
-    )
-  }
-
-  if (!hasSession) {
-    return <Navigate to="/login" replace />
-  }
-
+  if (status === "checking") return <BrandSplash />
+  if (status === "out") return <Navigate to="/login" replace />
   return <>{children}</>
 }

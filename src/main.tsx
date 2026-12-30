@@ -5,6 +5,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 import { ThemeProvider } from "@/shared/components/theme-provider";
+import { applyFont, readStoredFont } from "@/shared/theme/fonts";
 import App from "./App.tsx";
 
 const queryClient = new QueryClient({
@@ -15,6 +16,8 @@ const queryClient = new QueryClient({
       gcTime: 1000 * 60 * 60 * 24 * 7, // 7 días — se mantiene en cache offline
       refetchOnWindowFocus: false,
     },
+    // Sin internet los guardados igual deben correr: son los que ponen la venta en la cola.
+    mutations: { networkMode: "always" },
   },
 });
 
@@ -22,6 +25,8 @@ const persister = createSyncStoragePersister({
   storage: window.localStorage,
   key: "artesanias-guapinol-query-cache",
 });
+
+applyFont(readStoredFont());
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -32,7 +37,7 @@ createRoot(document.getElementById("root")!).render(
         maxAge: 1000 * 60 * 60 * 24 * 7, // 7 días
       }}
     >
-      <ThemeProvider defaultTheme="system" storageKey="vite-ui-theme">
+      <ThemeProvider>
         <App />
       </ThemeProvider>
     </PersistQueryClientProvider>

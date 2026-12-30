@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import {
   deleteSaleLine,
   insertSaleLine,
@@ -10,6 +10,14 @@ import { useNetwork } from "@/shared/hooks/useNetwork"
 import { useOfflineStore } from "@/shared/store/useOfflineStore"
 import { sileo } from "sileo"
 import { useMemo } from "react"
+
+/** Refresca los artículos y, cuando el total ya se recalculó, la lista de ventas. */
+function refreshAfterChange(qc: QueryClient, idSale: string) {
+  qc.invalidateQueries({ queryKey: ["SaleLine", idSale] })
+  recomputeSaleSubtotalFromLines(idSale)
+    .catch((e) => console.error("Error recomputing subtotal:", e))
+    .finally(() => qc.invalidateQueries({ queryKey: ["Sale"] }))
+}
 
 export function useSaleLines(idSale: string) {
   const { pendingSaleLines, pendingSales } = useOfflineStore()
@@ -80,11 +88,7 @@ export function useInsertSaleLine(idSale: string) {
       const isOfflineSale = pendingSales.some(s => s.offlineId === idSale)
 
       if (isOnline && !isOfflineSale) {
-        // Run background tasks without awaiting them to avoid blocking UI close
-        recomputeSaleSubtotalFromLines(idSale).catch(e => console.error("Error recomputing subtotal:", e))
-        qc.invalidateQueries({ queryKey: ["SaleLine", idSale] })
-        qc.invalidateQueries({ queryKey: ["Sale", "detail", idSale] })
-        qc.invalidateQueries({ queryKey: ["Sale"] })
+        refreshAfterChange(qc, idSale)
       } else {
         // For offline, we only need to refresh the local view of lines
         qc.invalidateQueries({ queryKey: ["SaleLine", idSale] })
@@ -103,10 +107,7 @@ export function useUpdateSaleLine(idSale: string) {
       const isOfflineSale = pendingSales.some(s => s.offlineId === idSale)
 
       if (isOnline && !isOfflineSale) {
-        recomputeSaleSubtotalFromLines(idSale).catch(e => console.error("Error recomputing subtotal:", e))
-        qc.invalidateQueries({ queryKey: ["SaleLine", idSale] })
-        qc.invalidateQueries({ queryKey: ["Sale", "detail", idSale] })
-        qc.invalidateQueries({ queryKey: ["Sale"] })
+        refreshAfterChange(qc, idSale)
       } else {
         qc.invalidateQueries({ queryKey: ["SaleLine", idSale] })
       }
@@ -124,10 +125,7 @@ export function useDeleteSaleLine(idSale: string) {
       const isOfflineSale = pendingSales.some(s => s.offlineId === idSale)
 
       if (isOnline && !isOfflineSale) {
-        recomputeSaleSubtotalFromLines(idSale).catch(e => console.error("Error recomputing subtotal:", e))
-        qc.invalidateQueries({ queryKey: ["SaleLine", idSale] })
-        qc.invalidateQueries({ queryKey: ["Sale", "detail", idSale] })
-        qc.invalidateQueries({ queryKey: ["Sale"] })
+        refreshAfterChange(qc, idSale)
       } else {
         qc.invalidateQueries({ queryKey: ["SaleLine", idSale] })
       }

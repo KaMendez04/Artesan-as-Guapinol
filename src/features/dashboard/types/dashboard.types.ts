@@ -1,7 +1,9 @@
+/** Nombre del grupo que junta lo que no cabe en el gráfico. */
+export const OTHERS = "Otras"
+
 export interface MonthlySale {
   name: string
   sales: number
-  target: number
 }
 
 export interface TopProduct {
@@ -10,6 +12,7 @@ export interface TopProduct {
 }
 
 export interface DashboardStats {
+  year: number
   monthlySales: MonthlySale[]
   topProducts: TopProduct[]
 }
