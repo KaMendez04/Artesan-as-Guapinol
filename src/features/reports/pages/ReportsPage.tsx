@@ -4,6 +4,7 @@ import { PageHeader } from "@/shared/components/layout/PageHeader"
 import { EmptyState } from "@/shared/components/ui/empty-state"
 import { Skeleton } from "@/shared/components/ui/skeleton"
 import { useTour } from "@/shared/tour/useTour"
+import { DownloadReportButton } from "../components/DownloadReportButton"
 import { ReportFilters } from "../components/ReportFilters"
 import { ReportTicket } from "../components/ReportTicket"
 import { SalesChart } from "../components/SalesChart"
@@ -21,7 +22,9 @@ export default function ReportsPage() {
 
   return (
     <div className="mx-auto grid max-w-3xl gap-4 animate-in fade-in duration-300">
-      <PageHeader title="Reportes" subtitle="Cómo va tu negocio" tour="reportes" />
+      <PageHeader title="Reportes" subtitle="Cómo va tu negocio" tour="reportes">
+        {data && !isEmpty && <DownloadReportButton filters={filters} report={data} />}
+      </PageHeader>
       <ReportFilters filters={filters} onFiltersChange={setFilters} />
 
       {isError && (

@@ -1,4 +1,5 @@
 import "./App.css"
+import { useEffect } from "react"
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom"
 import { openedFromRecoveryLink } from "@/lib/supabase"
 import { ThemedToaster } from "@/shared/components/ui/themed-toaster"
@@ -23,12 +24,23 @@ import GoodbyePage from "./features/auth/pages/GoodbyePage"
 import { HardwareBackButton } from "@/shared/components/HardwareBackButton"
 import { SeasonOverlay } from "@/shared/season/SeasonOverlay"
 import { NotificationHandler } from "@/shared/components/NotificationHandler"
+import { hideLaunchScreen } from "@/shared/utils/launchScreen"
 
 /** Si Supabase manda el enlace de recuperar a la raíz, igual llega a donde debe. */
 function RootRedirect() {
   const { hash } = useLocation()
   if (openedFromRecoveryLink) return <Navigate to={{ pathname: "/nueva-contrasena", hash }} replace />
   return <Navigate to="/login" replace />
+}
+
+/** El inicio de sesión y la app privada la quitan solos, cuando ya revisaron la sesión. */
+function LaunchScreenGuard() {
+  const { pathname } = useLocation()
+  const checksSession = pathname === "/" || pathname === "/login" || pathname.startsWith("/app")
+  useEffect(() => {
+    if (!checksSession) hideLaunchScreen()
+  }, [checksSession])
+  return null
 }
 
 /** Dirección vieja de una categoría. */
@@ -40,6 +52,7 @@ function OldCategoryRedirect() {
 function App() {
   return (
     <Router>
+      <LaunchScreenGuard />
       <HardwareBackButton />
       <NotificationHandler />
       <ThemedToaster />

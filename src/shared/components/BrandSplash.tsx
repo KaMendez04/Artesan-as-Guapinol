@@ -1,29 +1,23 @@
-import { DEFAULT_AVATAR_URL } from "@/shared/constants/brand"
-
 interface BrandSplashProps {
   title?: string
 }
 
-/** Pantalla con el logo: al abrir, al entrar y al salir. */
+/** Foto y logo: al abrir y al salir. Igual a la de index.html y a la de Android (launch_screen.xml). */
 export function BrandSplash({ title }: BrandSplashProps) {
   return (
     <div
-      className="relative flex min-h-screen flex-col items-center justify-center bg-cover bg-center px-6"
-      style={{ backgroundImage: "url('/LoginPhoto.webp')" }}
+      className="fixed inset-0 flex items-center justify-center bg-[#14261b] bg-cover bg-center px-6"
+      style={{ backgroundImage: "linear-gradient(#00000080, #00000080), url('/LoginPhoto.webp')" }}
     >
-      <div className="absolute inset-0 bg-black/70" />
-      <div className="relative z-10 flex flex-col items-center text-center animate-in fade-in duration-500">
-        <div className="size-28 overflow-hidden rounded-full border-4 border-white/30 bg-white shadow-2xl">
-          <img src={DEFAULT_AVATAR_URL} alt="Artesanías Guapinol" className="size-full object-contain p-2" />
+      <div className="relative">
+        <div className="flex size-28 items-center justify-center rounded-full bg-white">
+          <img src="/logo-guapinol.webp" alt="Artesanías Guapinol" className="w-[74%]" />
         </div>
         {title && (
-          <>
-            <h1 className="mt-6 text-3xl font-bold text-white">{title}</h1>
-            <p className="mt-2 text-lg text-white/90">Artesanías Guapinol</p>
-          </>
+          <h1 className="absolute top-full left-1/2 mt-6 -translate-x-1/2 text-3xl font-bold whitespace-nowrap text-white">{title}</h1>
         )}
       </div>
-      <p className="absolute bottom-8 z-10 text-xs text-white/70">by Katheryn Méndez and Brandon Carrillo</p>
+      {title && <p className="absolute bottom-8 text-xs text-white/80">by Katheryn Méndez and Brandon Carrillo</p>}
     </div>
   )
 }

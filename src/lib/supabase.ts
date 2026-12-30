@@ -1,4 +1,4 @@
-import { createClient, type SupportedStorage } from '@supabase/supabase-js'
+import { createClient, type SupportedStorage, type User } from '@supabase/supabase-js'
 import { Capacitor } from '@capacitor/core'
 import { Preferences } from '@capacitor/preferences'
 
@@ -48,6 +48,12 @@ export const openedFromRecoveryLink = window.location.hash.includes("type=recove
  */
 export async function hasStoredSession(): Promise<boolean> {
   return Boolean(await storage.getItem(storageKey))
+}
+
+/** La cuenta que está usando la app, aunque no haya internet y la sesión esté por renovarse. */
+export async function getStoredUser(): Promise<User | null> {
+  const saved = await storage.getItem(storageKey)
+  return saved ? ((JSON.parse(saved) as { user?: User }).user ?? null) : null
 }
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {

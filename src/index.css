@@ -1,4 +1,9 @@
 /* Ensure WebView / Capacitor respects system font scaling */
+/* Pantalla de inicio de index.html: los clientes no la ven. */
+[data-catalogo] #inicio {
+  display: none !important;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;

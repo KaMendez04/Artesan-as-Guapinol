@@ -5,6 +5,7 @@ import { Capacitor } from "@capacitor/core"
 import { hasStoredSession, supabase } from "@/lib/supabase"
 import { BrandSplash } from "@/shared/components/BrandSplash"
 import { fieldClass, primaryButtonClass } from "@/shared/components/ui/field"
+import { hideLaunchScreen } from "@/shared/utils/launchScreen"
 import { AuthCard, FormError } from "../components/AuthCard"
 import { PasswordInput } from "../components/PasswordInput"
 import { authErrorMessage } from "../services/auth.service"
@@ -32,7 +33,7 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(true)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
-  const [view, setView] = useState<"checking" | "form" | "welcome">("checking")
+  const [view, setView] = useState<"checking" | "form">("checking")
 
   useEffect(() => {
     let active = true
@@ -44,19 +45,18 @@ export default function LoginPage() {
       const canEnter = Boolean(remembered) && (await hasStoredSession())
       if (!active) return
       if (savedEmail) setEmail(savedEmail)
-      setView(canEnter ? "welcome" : "form")
+      if (canEnter) navigate("/app", { replace: true })
+      else setView("form")
     }
     init().catch(() => active && setView("form"))
     return () => {
       active = false
     }
-  }, [])
+  }, [navigate])
 
   useEffect(() => {
-    if (view !== "welcome") return
-    const timer = setTimeout(() => navigate("/app", { replace: true }), 1000)
-    return () => clearTimeout(timer)
-  }, [view, navigate])
+    if (view === "form") hideLaunchScreen()
+  }, [view])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -72,11 +72,10 @@ export default function LoginPage() {
 
     await savePreference("rememberMe", rememberMe ? "true" : null)
     await savePreference("savedEmail", rememberMe ? email.trim() : null)
-    setView("welcome")
+    navigate("/app", { replace: true })
   }
 
   if (view === "checking") return <BrandSplash />
-  if (view === "welcome") return <BrandSplash title="¡Bienvenido!" />
 
   return (
     <AuthCard title="Iniciar sesión">

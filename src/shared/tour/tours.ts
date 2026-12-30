@@ -50,6 +50,7 @@ export const TOURS: Record<TourName, DriveStep[]> = {
     step("periodo", "Elegí el periodo", "Tocá el mes que querés ver. Arriba podés cambiar a semanas."),
     step("resumen-reporte", "Tu tiquete", "Arriba lo que te quedó. Abajo, lo que vendiste y lo que gastaste."),
     step("grafica-reporte", "Cuándo vendiste más", "Tocá una barra para ver cuánto fue."),
+    step("descargar-reporte", "Guardarlo en PDF", "Tocá aquí para descargar este reporte, imprimirlo o mandarlo."),
   ],
   ajustes: [
     step("apariencia", "Ponela a tu gusto", "Elegí un tema claro u oscuro, o hacé el tuyo."),

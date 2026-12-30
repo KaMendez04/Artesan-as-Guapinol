@@ -3,7 +3,7 @@ import { useLocation } from "react-router-dom"
 import { getBirthday, saveBirthday } from "./birthday.service"
 import { birthdaySeason, getSeason, isBirthday } from "./seasons"
 
-const birthdayKey = ["birthday"] as const
+export const birthdayKey = ["birthday"] as const
 
 export function useBirthday(enabled = true) {
   return useQuery({ queryKey: birthdayKey, queryFn: getBirthday, enabled, staleTime: 0, networkMode: "always" })
