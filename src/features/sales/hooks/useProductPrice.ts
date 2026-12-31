@@ -1,11 +1,17 @@
-import { useQuery } from "@tanstack/react-query"
-import { listUniquePricesByCategory } from "../services/productPrice.service"
+import { useMemo } from "react"
+import { useProducts } from "@/features/catalog/hooks/useProduct"
 
+/** Precios distintos de una categoría. Salen del catálogo guardado en el teléfono: sirven sin señal. */
 export function useProductPrices(idCategory: number | "") {
-  return useQuery({
-    queryKey: ["ProductPrice", idCategory],
-    queryFn: () => listUniquePricesByCategory(idCategory as number),
-    enabled: idCategory !== "",
-    staleTime: 1000 * 60 * 60, // 1 hour - prices don't change that often
-  })
+  const { data: products, isLoading } = useProducts()
+
+  const data = useMemo(() => {
+    const prices = (products ?? [])
+      .filter((p) => p.idCategory === idCategory && p.state === "active")
+      .map((p) => Number(p.price ?? 0))
+      .filter((price) => price > 0)
+    return [...new Set(prices)].sort((a, b) => a - b)
+  }, [products, idCategory])
+
+  return { data, isLoading }
 }

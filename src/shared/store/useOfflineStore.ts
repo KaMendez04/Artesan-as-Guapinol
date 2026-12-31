@@ -17,11 +17,15 @@ export interface OfflineSaleLine {
   subtotal: number;
   oweMoney: boolean;
   sinpe: boolean;
+  /** Falta en lo guardado con versiones viejas de la app */
+  created_at?: string;
 }
 
 interface OfflineState {
   pendingSales: OfflineSale[];
   pendingSaleLines: OfflineSaleLine[];
+  /** Ventas ya enviadas a las que falta recalcularles el total */
+  pendingTotals: string[];
   
   // Actions
   addPendingSale: (sale: OfflineSale) => void;
@@ -29,6 +33,8 @@ interface OfflineState {
   /** La venta ya está en el servidor: sus artículos pasan a usar el id real. */
   markSaleSynced: (offlineId: string, idSale: string) => void;
   removePendingSaleLine: (line: OfflineSaleLine) => void;
+  addPendingTotal: (idSale: string) => void;
+  removePendingTotal: (idSale: string) => void;
   /** Quita del teléfono una venta pendiente y todos sus artículos pendientes. */
   removeSale: (idSale: string) => void;
   clearAll: () => void;
@@ -39,6 +45,7 @@ export const useOfflineStore = create<OfflineState>()(
     (set) => ({
       pendingSales: [],
       pendingSaleLines: [],
+      pendingTotals: [],
 
       addPendingSale: (sale) => 
         set((state) => ({
@@ -63,13 +70,20 @@ export const useOfflineStore = create<OfflineState>()(
           pendingSaleLines: state.pendingSaleLines.filter(l => l !== line)
         })),
 
+      addPendingTotal: (idSale) =>
+        set((state) => ({ pendingTotals: [...new Set([...state.pendingTotals, idSale])] })),
+
+      removePendingTotal: (idSale) =>
+        set((state) => ({ pendingTotals: state.pendingTotals.filter((id) => id !== idSale) })),
+
       removeSale: (idSale) =>
         set((state) => ({
           pendingSales: state.pendingSales.filter(s => s.offlineId !== idSale),
-          pendingSaleLines: state.pendingSaleLines.filter(l => l.offlineId !== idSale)
+          pendingSaleLines: state.pendingSaleLines.filter(l => l.offlineId !== idSale),
+          pendingTotals: state.pendingTotals.filter((id) => id !== idSale)
         })),
 
-      clearAll: () => set({ pendingSales: [], pendingSaleLines: [] })
+      clearAll: () => set({ pendingSales: [], pendingSaleLines: [], pendingTotals: [] })
     }),
     {
       name: 'artesan-guapinol-offline-sales',

@@ -7,7 +7,6 @@ export type { SaleFilterMode, Place, Category, Sale, SaleCategoryRow, SaleListFi
 
 //services exports
 export { getPlaces, getOrCreatePlaceByName } from "./services/place.service"
-export { listUniquePricesByCategory } from "./services/productPrice.service"
 export { createSale, getAllSales, getSaleById, updateSale } from "./services/sale.service"
 export { insertSaleLine, updateSaleLine, deleteSaleLine } from "./services/saleLine.service"
 export { recomputeSaleSubtotalFromLines } from "./services/saleTotals.service"

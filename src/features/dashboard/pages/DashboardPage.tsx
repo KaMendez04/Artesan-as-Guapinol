@@ -2,7 +2,7 @@ import { Suspense, lazy } from "react"
 import { CalendarDays, ChevronRight, Layers, ReceiptText } from "lucide-react"
 import { Link } from "react-router-dom"
 import { PageHeader } from "@/shared/components/layout/PageHeader"
-import { cardClass } from "@/shared/components/ui/field"
+import { cardClass, secondaryButtonClass } from "@/shared/components/ui/field"
 import { Skeleton } from "@/shared/components/ui/skeleton"
 import { useTour } from "@/shared/tour/useTour"
 import { useSeason } from "@/shared/season/useSeason"
@@ -26,7 +26,8 @@ const actionClass =
   `${cardClass} flex min-h-32 flex-col items-center justify-center gap-2 p-4 text-center text-base font-semibold transition hover:shadow-md active:scale-[0.98]`
 
 export default function DashboardPage() {
-  const { data, isLoading } = useDashboardStats()
+  const { data, isLoading, isError, isPaused, refetch } = useDashboardStats()
+  const statsUnavailable = !data && (isError || isPaused)
   const { data: pedidos = [], isLoading: loadingPedidos } = usePedidos()
 
   const season = useSeason()
@@ -86,14 +87,21 @@ export default function DashboardPage() {
         )}
       </section>
 
+      {statsUnavailable ? (
+        <section className={cn(cardClass, "grid justify-items-center gap-3 p-5 text-center")}>
+          <p className="text-sm">No se pudieron cargar los gráficos. Revisá el internet.</p>
+          <button type="button" onClick={() => refetch()} className={secondaryButtonClass}>Intentar otra vez</button>
+        </section>
+      ) : (
       <div className="grid gap-5 lg:grid-cols-7">
         <Suspense fallback={<Skeleton className="h-96 rounded-2xl lg:col-span-4" />}>
-          <DashboardSalesChart year={data?.year ?? new Date().getFullYear()} data={data?.monthlySales ?? []} isLoading={isLoading} />
+          <DashboardSalesChart year={data?.year ?? new Date().getFullYear()} data={data?.monthlySales ?? []} isLoading={!data} />
         </Suspense>
         <Suspense fallback={<Skeleton className="h-96 rounded-2xl lg:col-span-3" />}>
-          <DashboardTopProductsChart year={data?.year ?? new Date().getFullYear()} data={data?.topProducts ?? []} isLoading={isLoading} />
+          <DashboardTopProductsChart year={data?.year ?? new Date().getFullYear()} data={data?.topProducts ?? []} isLoading={!data} />
         </Suspense>
       </div>
+      )}
     </div>
   )
 }

@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase"
 import { SidebarProvider } from "@/shared/components/ui/sidebar"
 import { ConfirmModal } from "@/shared/components/ui/confirm-modal"
 import { OfflineSyncManager } from "@/shared/components/OfflineSyncManager"
+import { useOfflineCatalog } from "@/shared/hooks/useOfflineCatalog"
 import { DEFAULT_AVATAR_URL } from "@/shared/constants/brand"
 import { useProfileStore } from "@/shared/store/useProfileStore"
 import { SeasonHat } from "@/shared/season/SeasonDecor"
@@ -25,6 +26,8 @@ export default function AppLayout() {
   const avatarUrl = useProfileStore((state) => state.avatarUrl)
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
+
+  useOfflineCatalog()
 
   const requestLogout = () => setConfirmLogout(true)
 

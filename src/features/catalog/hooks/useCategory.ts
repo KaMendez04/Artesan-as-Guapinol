@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import {
     getCategories,
     getCategoryById,
@@ -16,11 +16,14 @@ import type {
 } from "@/features/catalog/types/category.types"
 
 // Hook para listar categorías
-export function useCategories(filters?: CategoryFilters) {
-    return useQuery({
+export const categoriesQuery = (filters?: CategoryFilters) =>
+    queryOptions({
         queryKey: categoryKeys.list(filters),
         queryFn: () => getCategories(filters),
     })
+
+export function useCategories(filters?: CategoryFilters) {
+    return useQuery(categoriesQuery(filters))
 }
 
 // Hook para obtener una categoría por ID

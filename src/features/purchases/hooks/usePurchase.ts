@@ -20,7 +20,6 @@ export function useTiendas() {
   return useQuery({
     queryKey: [...purchaseKeys.all, "tiendas"],
     queryFn: getDistinctTiendas,
-    staleTime: 1000 * 60 * 5,
   })
 }
 

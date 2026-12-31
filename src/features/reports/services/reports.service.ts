@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase"
+import { asUtc } from "@/shared/utils/dbDate"
 import { fetchLinesOfSales } from "@/features/sales/services/saleLine.service"
 import {
   startOfMonth, endOfMonth, startOfWeek, endOfWeek,
@@ -69,7 +70,7 @@ export async function getFlowReport(date: Date, mode: "month" | "week"): Promise
     const label = mode === "month" ? format(day, "d") : format(day, "EEE", { locale: es })
 
     const dayIncome = (sales ?? [])
-      .filter(s => isSameDay(new Date(s.dateSale), day))
+      .filter(s => isSameDay(new Date(asUtc(s.dateSale)), day))
       .reduce((acc, s) => acc + Number(s.subtotal || 0), 0)
 
     const dayExpenses = (purchases ?? [])

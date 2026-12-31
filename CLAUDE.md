@@ -66,7 +66,7 @@ const productKeys = {
 }
 ```
 
-React Query config: stale 5min, cache 7 days, retry 1, no refetch on focus (offline-first).
+React Query config: stale 10s (each screen shows the cached data and refetches on entry), cache 7 days, retry 1, no refetch on focus (offline-first).
 
 ## State Management
 
@@ -87,7 +87,9 @@ Auth flow: Login → rememberMe flag in storage → auto-login on next open → 
 
 ## Offline-First
 
-`OfflineSyncManager` component syncs `useOfflineStore` pending sales when network restored. `useNetwork` hook (Capacitor) monitors connectivity.
+- **Catalog always on the phone**: `useOfflineCatalog` (mounted in `AppLayout`) downloads categories, products and places on opening, on reconnect, on return to the app and every 10 min, without opening any screen. The React Query cache is persisted in `localStorage` (`queryPersister.ts`; if storage is full it drops other data, never those three).
+- **Sales**: `useCreateSale` / `useInsertSaleLine` save to `useOfflineStore` when offline, or when a request fails or takes over 8 s (`shared/utils/connection.ts`: "connected" does not mean there is internet).
+- **Sync**: `OfflineSyncManager` sends what is pending in the background, retrying every 30 s. The phone generates `idSale` and the line's `created_at`, and both are checked before resending, so nothing is duplicated.
 
 ## Capacitor / Mobile
 

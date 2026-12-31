@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useOfflineStore } from "@/shared/store/useOfflineStore"
 import { deletePlace, getOrCreatePlaceByName, getPlaces, renamePlace } from "../services/place.service"
 
@@ -7,11 +7,10 @@ const placeKeys = {
   list: () => [...placeKeys.all, "list"] as const,
 }
 
+export const placesQuery = () => queryOptions({ queryKey: placeKeys.list(), queryFn: getPlaces })
+
 export function usePlaces() {
-  return useQuery({
-    queryKey: placeKeys.list(),
-    queryFn: getPlaces,
-  })
+  return useQuery(placesQuery())
 }
 
 export function useCreatePlace() {

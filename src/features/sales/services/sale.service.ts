@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase"
+import { asUtc } from "@/shared/utils/dbDate"
 
 export type Sale = {
   idSale: string
@@ -8,6 +9,8 @@ export type Sale = {
   idPlace: number
 }
 
+const toSale = (row: Sale): Sale => ({ ...row, dateSale: asUtc(row.dateSale) })
+
 export async function getAllSales(): Promise<Sale[]> {
   const { data, error } = await supabase
     .from("Sale")
@@ -15,7 +18,7 @@ export async function getAllSales(): Promise<Sale[]> {
     .order("dateSale", { ascending: false })
 
   if (error) throw error
-  return (data ?? []) as Sale[]
+  return ((data ?? []) as Sale[]).map(toSale)
 }
 
 export async function getSaleById(idSale: string): Promise<Sale | null> {
@@ -26,23 +29,38 @@ export async function getSaleById(idSale: string): Promise<Sale | null> {
     .maybeSingle()
 
   if (error) throw error
-  return (data ?? null) as Sale | null
+  return data ? toSale(data as Sale) : null
 }
 
-export async function createSale(payload: { idPlace: number; dateSale: Date }): Promise<Sale> {
+/** El id lo pone el teléfono: si se reintenta una venta que sí había llegado, no se repite. */
+export async function createSale(
+  payload: { idSale: string; idPlace: number; dateSale: Date },
+  signal: AbortSignal
+): Promise<Sale> {
   const { data, error } = await supabase
     .from("Sale")
     .insert({
+      idSale: payload.idSale,
       idPlace: payload.idPlace,
       dateSale: payload.dateSale.toISOString(),
       subtotal: 0,
       oweMoney: false,
     })
     .select("idSale, subtotal, dateSale, oweMoney, idPlace")
+    .abortSignal(signal)
     .single()
 
+  if (error?.code === "23505") {
+    const existing = await getSaleById(payload.idSale)
+    if (existing) return existing
+  }
   if (error) throw error
-  return data as Sale
+  return toSale(data as Sale)
+}
+
+/** Para las que quedaron pendientes: si ya había llegado al servidor, no la repite. */
+export async function sendPendingSale(payload: Parameters<typeof createSale>[0], signal: AbortSignal): Promise<Sale> {
+  return (await getSaleById(payload.idSale)) ?? createSale(payload, signal)
 }
 
 export async function updateSale(payload: {

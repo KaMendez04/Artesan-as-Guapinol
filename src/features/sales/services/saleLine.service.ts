@@ -46,7 +46,7 @@ export async function fetchLinesOfSales(saleIds: string[]) {
   return results.flat()
 }
 
-export async function insertSaleLine(payload: {
+export type NewSaleLine = {
   idSale: string
   idCategory: number
   qty: number
@@ -54,9 +54,29 @@ export async function insertSaleLine(payload: {
   subtotal: number
   oweMoney: boolean
   sinpe: boolean
-}): Promise<void> {
-  const { error } = await supabase.from("SaleLine").insert(payload)
+  /** Hora exacta en que se anotó en el teléfono; también sirve para reconocerlo si se reintenta. */
+  created_at?: string
+}
+
+export async function insertSaleLine(payload: NewSaleLine, signal: AbortSignal): Promise<void> {
+  const { error } = await supabase.from("SaleLine").insert(payload).abortSignal(signal)
   if (error) throw error
+}
+
+/** Para los que quedaron pendientes: si ya había llegado al servidor, no lo repite. */
+export async function sendPendingSaleLine(payload: NewSaleLine, signal: AbortSignal): Promise<void> {
+  if (payload.created_at) {
+    const { data, error } = await supabase
+      .from("SaleLine")
+      .select("idSaleLine")
+      .eq("idSale", payload.idSale)
+      .eq("created_at", payload.created_at)
+      .abortSignal(signal)
+      .limit(1)
+    if (error) throw error
+    if (data.length > 0) return
+  }
+  await insertSaleLine(payload, signal)
 }
 
 export async function updateSaleLine(payload: {

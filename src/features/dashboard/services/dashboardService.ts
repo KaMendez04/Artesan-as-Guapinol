@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase"
+import { asUtc } from "@/shared/utils/dbDate"
 import { fetchLinesOfSales } from "@/features/sales/services/saleLine.service"
 import { startOfYear, endOfYear, eachMonthOfInterval, format, isSameMonth } from "date-fns"
 import { es } from "date-fns/locale"
@@ -22,7 +23,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 
   const months = eachMonthOfInterval({ start, end })
   const monthlySales: MonthlySale[] = months.map(month => {
-    const monthSales = (sales ?? []).filter(s => isSameMonth(new Date(s.dateSale), month))
+    const monthSales = (sales ?? []).filter(s => isSameMonth(new Date(asUtc(s.dateSale)), month))
     const total = monthSales.reduce((acc, s) => acc + Number(s.subtotal || 0), 0)
     
     return {

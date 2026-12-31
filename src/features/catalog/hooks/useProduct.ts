@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import {
     getProducts,
     getProductById,
@@ -20,11 +20,14 @@ const productKeys = {
     detail: (id: number) => [...productKeys.details(), id] as const,
 }
 
-export function useProducts(filters?: ProductFilters) {
-    return useQuery({
+export const productsQuery = (filters?: ProductFilters) =>
+    queryOptions({
         queryKey: productKeys.list(filters),
         queryFn: () => getProducts(filters),
     })
+
+export function useProducts(filters?: ProductFilters) {
+    return useQuery(productsQuery(filters))
 }
 
 export function useProduct(id: number) {

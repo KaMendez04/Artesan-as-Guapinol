@@ -7,6 +7,7 @@ import {
 } from "../services/saleLine.service"
 import { recomputeSaleSubtotalFromLines } from "../services/saleTotals.service"
 import { useNetwork } from "@/shared/hooks/useNetwork"
+import { isConnectionError, withTimeout } from "@/shared/utils/connection"
 import { useOfflineStore } from "@/shared/store/useOfflineStore"
 import { sileo } from "sileo"
 import { useMemo } from "react"
@@ -15,7 +16,7 @@ import { useMemo } from "react"
 function refreshAfterChange(qc: QueryClient, idSale: string) {
   qc.invalidateQueries({ queryKey: ["SaleLine", idSale] })
   recomputeSaleSubtotalFromLines(idSale)
-    .catch((e) => console.error("Error recomputing subtotal:", e))
+    .catch(() => useOfflineStore.getState().addPendingTotal(idSale))
     .finally(() => qc.invalidateQueries({ queryKey: ["Sale"] }))
 }
 
@@ -40,7 +41,7 @@ export function useSaleLines(idSale: string) {
       subtotal: l.subtotal,
       oweMoney: l.oweMoney,
       sinpe: l.sinpe,
-      created_at: new Date().toISOString(),
+      created_at: l.created_at ?? new Date().toISOString(),
       isOffline: true
     }))
     return [...local, ...remote]
@@ -70,18 +71,20 @@ export function useInsertSaleLine(idSale: string) {
       const { pendingSales } = useOfflineStore.getState()
       const isOfflineSale = pendingSales.some(s => s.offlineId === idSale)
 
-      if (!isOnline || isOfflineSale) {
-        addPendingSaleLine({
-          offlineId: idSale,
-          ...payload
-        })
-        sileo.info({ 
-          title: 'Artículo guardado localmente',
-          description: isOfflineSale ? 'Sincronizará cuando la venta se envíe.' : 'Sincronizará cuando tengas internet.'
-        })
-        return
+      const line = { ...payload, created_at: new Date().toISOString() }
+
+      const saveOnPhone = () => {
+        addPendingSaleLine({ offlineId: idSale, ...line })
+        sileo.info({ title: 'Artículo guardado en el teléfono', description: 'Se envía solo cuando haya internet.' })
       }
-      return insertSaleLine(payload)
+
+      if (!isOnline || isOfflineSale) return saveOnPhone()
+      try {
+        await withTimeout((signal) => insertSaleLine(line, signal))
+      } catch (error) {
+        if (!isConnectionError(error)) throw error
+        saveOnPhone()
+      }
     },
     onSuccess: () => {
       const { pendingSales } = useOfflineStore.getState()

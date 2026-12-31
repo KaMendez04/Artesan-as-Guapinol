@@ -1,42 +1,23 @@
-import { useMemo, useEffect, useState } from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMemo, useState } from "react"
 import { useParams } from "react-router-dom"
-import { getCategories } from "@/features/catalog/services/category.service"
-import { listUniquePricesByCategory } from "../services/productPrice.service"
+import { useCategories } from "@/features/catalog/hooks/useCategory"
+import type { Category } from "@/features/catalog/types/category.types"
 import { useSale } from "./useSale"
 import { useSaleLines } from "./useSaleLine"
 import { usePlaces } from "./usePlace"
-import type { Category } from "../types/sale.types"
 
 const ITEMS_PER_PAGE = 6
 
 export function useSaleDetailData() {
   const { idSale = "" } = useParams()
-  const queryClient = useQueryClient()
-  
+
   const { data: places = [] } = usePlaces()
   const { data: sale } = useSale(idSale)
   const { data: lines = [] } = useSaleLines(idSale)
   
   const [currentPage, setCurrentPage] = useState(1)
 
-  const { data: categories = [] } = useQuery<Category[]>({
-    queryKey: ["Category", "list"],
-    queryFn: getCategories as any,
-  })
-
-  // Prefetch de precios para todas las categorías (Offline Support)
-  useEffect(() => {
-    if (categories.length > 0) {
-      categories.forEach((cat) => {
-        queryClient.prefetchQuery({
-          queryKey: ["ProductPrice", cat.idCategory],
-          queryFn: () => listUniquePricesByCategory(cat.idCategory),
-          staleTime: 1000 * 60 * 60,
-        })
-      })
-    }
-  }, [categories, queryClient])
+  const { data: categories = [] } = useCategories()
 
   const validCategories = useMemo(() => {
     return categories.filter(
