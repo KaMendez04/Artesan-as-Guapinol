@@ -134,6 +134,7 @@ export default function SalesPage() {
       {error && (
         <p className="rounded-2xl bg-amber-100 px-4 py-3 text-sm text-amber-950 dark:bg-amber-500/15 dark:text-amber-100">
           No hay conexión. Puede que falten las ventas más nuevas.
+          <span className="block text-xs break-all opacity-70">{(error as { message?: string }).message}</span>
         </p>
       )}
 

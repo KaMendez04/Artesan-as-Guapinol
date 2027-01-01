@@ -6,7 +6,8 @@ import { PageHeader } from "@/shared/components/layout/PageHeader"
 import { AppPagination } from "@/shared/components/ui/AppPagination"
 import { ConfirmModal } from "@/shared/components/ui/confirm-modal"
 import { EmptyState } from "@/shared/components/ui/empty-state"
-import { cardClass, dangerButtonClass, primaryButtonClass } from "@/shared/components/ui/field"
+import { cardClass, dangerButtonClass, primaryButtonClass, secondaryButtonClass } from "@/shared/components/ui/field"
+import { Skeleton } from "@/shared/components/ui/skeleton"
 import { useTour } from "@/shared/tour/useTour"
 import { cn } from "@/shared/utils"
 import { formatColones } from "@/shared/utils/money"
@@ -29,7 +30,12 @@ export default function SaleDetailPage() {
   const {
     idSale, sale, validCategories, placeName, totals, categoryNameById,
     orderedLines, paginatedLines, currentPage, setCurrentPage, totalPages,
+    linesLoading, linesPaused, linesError, refetchLines,
   } = useSaleDetailData()
+
+  // Sin artículos en pantalla no siempre significa que la venta esté vacía.
+  const noLines = orderedLines.length === 0
+  const linesFailed = noLines && (!!linesError || linesPaused)
 
   const [dialog, setDialog] = useState<{ open: boolean; line: SaleLine | null; key: number }>({
     open: false,
@@ -64,14 +70,24 @@ export default function SaleDetailPage() {
     <div className="mx-auto grid max-w-3xl gap-4 animate-in fade-in duration-300">
       <PageHeader title={placeName} subtitle={sale ? formatSaleDate(sale.dateSale) : undefined} tour="venta" />
 
-      <SaleTotals totals={totals} />
+      {!linesFailed && !(noLines && linesLoading) && <SaleTotals totals={totals} />}
 
       <button type="button" onClick={() => openDialog(null)} data-tour="agregar-articulo" className={primaryButtonClass}>
         <Plus className="size-5" />
         Agregar artículo
       </button>
 
-      {orderedLines.length === 0 ? (
+      {noLines && linesLoading ? (
+        <Skeleton className="h-48 rounded-2xl" />
+      ) : linesFailed ? (
+        <section className={cn(cardClass, "grid justify-items-center gap-3 p-5 text-center")}>
+          <p className="text-sm font-semibold">No se pudieron cargar los artículos</p>
+          <p className="text-xs break-all text-muted-foreground">
+            {(linesError as { message?: string } | null)?.message ?? "El teléfono cree que no hay internet."}
+          </p>
+          <button type="button" onClick={() => refetchLines()} className={secondaryButtonClass}>Intentar otra vez</button>
+        </section>
+      ) : noLines ? (
         <EmptyState icon={ShoppingBag} title="Todavía no hay artículos" description="Agregá lo que vendiste en este lugar." />
       ) : (
         <ul data-tour="articulos-venta" className={cn(cardClass, "divide-y divide-border overflow-hidden")}>

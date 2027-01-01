@@ -13,8 +13,14 @@ export function useSaleDetailData() {
 
   const { data: places = [] } = usePlaces()
   const { data: sale } = useSale(idSale)
-  const { data: lines = [] } = useSaleLines(idSale)
-  
+  const {
+    data: lines = [],
+    isLoading: linesLoading,
+    isPaused: linesPaused,
+    error: linesError,
+    refetch: refetchLines,
+  } = useSaleLines(idSale)
+
   const [currentPage, setCurrentPage] = useState(1)
 
   const { data: categories = [] } = useCategories()
@@ -73,6 +79,10 @@ export function useSaleDetailData() {
     idSale,
     sale,
     lines,
+    linesLoading,
+    linesPaused,
+    linesError,
+    refetchLines,
     validCategories,
     placeName,
     totals,
